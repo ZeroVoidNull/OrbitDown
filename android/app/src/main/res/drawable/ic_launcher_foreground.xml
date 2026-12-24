@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <group
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="0.62"
+        android:scaleY="0.62">
+        <!-- Orbital ring broken around cobalt dot (top-right) and downward arrow (bottom) -->
+        <path
+            android:pathData="M167,43 A94,94 0 1,0 100,218"
+            android:strokeColor="#111214"
+            android:strokeWidth="18"
+            android:strokeLineCap="butt" />
+        <path
+            android:pathData="M156,218 A94,94 0 0,0 207,89"
+            android:strokeColor="#111214"
+            android:strokeWidth="18"
+            android:strokeLineCap="butt" />
+        <!-- Sharp downward download arrow -->
+        <path
+            android:fillColor="#111214"
+            android:pathData="M119,126 H137 V194 L164,167 L177,180 L128,229 L79,180 L92,167 L119,194 Z" />
+        <!-- Cobalt satellite dot -->
+        <path
+            android:fillColor="#2563EB"
+            android:pathData="M187,55 A14,14 0 1,0 187,83 A14,14 0 1,0 187,55 Z" />
+    </group>
+</vector>

@@ -1,0 +1,1475 @@
+[
+  {
+    "key": "add_stopped_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "add_to_top_of_queue",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "auto_delete_mode",
+    "section": "downloads",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      }
+    ]
+  },
+  {
+    "key": "merge_trackers",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "torrent_content_layout",
+    "section": "downloads",
+    "type": "enum",
+    "options": [
+      {
+        "value": "Original"
+      },
+      {
+        "value": "Subfolder"
+      },
+      {
+        "value": "NoSubfolder"
+      }
+    ]
+  },
+  {
+    "key": "torrent_stop_condition",
+    "section": "downloads",
+    "type": "enum",
+    "options": [
+      {
+        "value": "None"
+      },
+      {
+        "value": "MetadataReceived"
+      },
+      {
+        "value": "FilesChecked"
+      }
+    ]
+  },
+  {
+    "key": "incomplete_files_ext",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "preallocate_all",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "auto_tmm_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "use_category_paths_in_manual_mode",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "use_subcategories",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "use_unwanted_folder",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "save_path",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "temp_path_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "temp_path",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "save_path_changed_tmm_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "category_changed_tmm_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "torrent_changed_tmm_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "scan_dirs",
+    "section": "downloads",
+    "type": "folders"
+  },
+  {
+    "key": "mail_notification_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "mail_notification_smtp",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "mail_notification_sender",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "mail_notification_email",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "mail_notification_ssl_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "mail_notification_auth_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "mail_notification_username",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "mail_notification_password",
+    "section": "downloads",
+    "type": "secret",
+    "secret": true
+  },
+  {
+    "key": "mail_notification_encryption_type",
+    "section": "downloads",
+    "type": "enum",
+    "options": [
+      {
+        "value": "None"
+      },
+      {
+        "value": "STARTTLS"
+      },
+      {
+        "value": "SMTPS"
+      }
+    ]
+  },
+  {
+    "key": "autorun_enabled",
+    "section": "downloads",
+    "type": "boolean",
+    "danger": true
+  },
+  {
+    "key": "autorun_program",
+    "section": "downloads",
+    "type": "string",
+    "danger": true
+  },
+  {
+    "key": "autorun_on_torrent_added_enabled",
+    "section": "downloads",
+    "type": "boolean",
+    "danger": true
+  },
+  {
+    "key": "autorun_on_torrent_added_program",
+    "section": "downloads",
+    "type": "string",
+    "danger": true
+  },
+  {
+    "key": "export_dir",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "export_dir_fin",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "torrent_files_backup_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "torrent_files_backup_dir",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "torrent_files_finished_backup_dir_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "torrent_files_finished_backup_dir",
+    "section": "downloads",
+    "type": "string"
+  },
+  {
+    "key": "remove_torrent_file_backup",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "excluded_file_names_enabled",
+    "section": "downloads",
+    "type": "boolean"
+  },
+  {
+    "key": "excluded_file_names",
+    "section": "downloads",
+    "type": "textarea"
+  },
+  {
+    "key": "add_trackers",
+    "section": "bittorrent",
+    "type": "textarea"
+  },
+  {
+    "key": "add_trackers_enabled",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "alt_dl_limit",
+    "section": "speed",
+    "type": "number",
+    "scale": 1024,
+    "unit": "KiB/s",
+    "min": 0,
+    "step": 1
+  },
+  {
+    "key": "alt_up_limit",
+    "section": "speed",
+    "type": "number",
+    "scale": 1024,
+    "unit": "KiB/s",
+    "min": 0,
+    "step": 1
+  },
+  {
+    "key": "announce_ip",
+    "section": "advanced",
+    "type": "string"
+  },
+  {
+    "key": "announce_to_all_tiers",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "announce_to_all_trackers",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "anonymous_mode",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "async_io_threads",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "bittorrent_protocol",
+    "section": "connection",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      },
+      {
+        "value": 2
+      }
+    ]
+  },
+  {
+    "key": "listen_port",
+    "section": "connection",
+    "type": "string"
+  },
+  {
+    "key": "upnp",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "proxy_type",
+    "section": "connection",
+    "type": "enum",
+    "options": [
+      {
+        "value": "None"
+      },
+      {
+        "value": "SOCKS4"
+      },
+      {
+        "value": "SOCKS5"
+      },
+      {
+        "value": "HTTP"
+      }
+    ]
+  },
+  {
+    "key": "proxy_ip",
+    "section": "connection",
+    "type": "string"
+  },
+  {
+    "key": "proxy_port",
+    "section": "connection",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "proxy_auth_enabled",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "proxy_username",
+    "section": "connection",
+    "type": "string"
+  },
+  {
+    "key": "proxy_password",
+    "section": "connection",
+    "type": "secret",
+    "secret": true
+  },
+  {
+    "key": "proxy_bittorrent",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "proxy_peer_connections",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "proxy_hostname_lookup",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "proxy_rss",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "proxy_misc",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "i2p_enabled",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "i2p_address",
+    "section": "connection",
+    "type": "string"
+  },
+  {
+    "key": "i2p_port",
+    "section": "connection",
+    "type": "number",
+    "min": 0,
+    "max": 65535,
+    "step": 1
+  },
+  {
+    "key": "i2p_mixed_mode",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "i2p_pex_enabled",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "ip_filter_enabled",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "ip_filter_path",
+    "section": "connection",
+    "type": "string"
+  },
+  {
+    "key": "ip_filter_trackers",
+    "section": "connection",
+    "type": "boolean"
+  },
+  {
+    "key": "banned_IPs",
+    "section": "connection",
+    "type": "textarea"
+  },
+  {
+    "key": "bdecode_depth_limit",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "bdecode_token_limit",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "block_peers_on_privileged_ports",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "bypass_auth_subnet_whitelist",
+    "section": "webui",
+    "type": "textarea",
+    "danger": true
+  },
+  {
+    "key": "bypass_auth_subnet_whitelist_enabled",
+    "section": "webui",
+    "type": "boolean",
+    "danger": true
+  },
+  {
+    "key": "bypass_local_auth",
+    "section": "webui",
+    "type": "boolean",
+    "danger": true
+  },
+  {
+    "key": "checking_memory_use",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "connection_speed",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "current_interface_address",
+    "section": "advanced",
+    "type": "string"
+  },
+  {
+    "key": "current_interface_name",
+    "section": "advanced",
+    "type": "string",
+    "readonly": true
+  },
+  {
+    "key": "current_network_interface",
+    "section": "advanced",
+    "type": "string"
+  },
+  {
+    "key": "dht",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "dht_bootstrap_nodes",
+    "section": "advanced",
+    "type": "textarea"
+  },
+  {
+    "key": "disk_cache",
+    "section": "advanced",
+    "type": "number",
+    "min": -1,
+    "step": 1
+  },
+  {
+    "key": "disk_cache_ttl",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "disk_io_read_mode",
+    "section": "advanced",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      }
+    ]
+  },
+  {
+    "key": "disk_io_type",
+    "section": "advanced",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      },
+      {
+        "value": 2
+      },
+      {
+        "value": 3
+      },
+      {
+        "value": 4
+      }
+    ]
+  },
+  {
+    "key": "disk_io_write_mode",
+    "section": "advanced",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      },
+      {
+        "value": 2
+      }
+    ]
+  },
+  {
+    "key": "disk_queue_size",
+    "section": "advanced",
+    "type": "number",
+    "scale": 1024,
+    "unit": "KiB",
+    "min": 0,
+    "step": 1
+  },
+  {
+    "key": "dl_limit",
+    "section": "speed",
+    "type": "number",
+    "scale": 1024,
+    "unit": "KiB/s",
+    "min": 0,
+    "step": 1
+  },
+  {
+    "key": "dont_count_slow_torrents",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "embedded_tracker_port",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "embedded_tracker_port_forwarding",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "enable_coalesce_read_write",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "enable_embedded_tracker",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "enable_multi_connections_from_same_ip",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "enable_piece_extent_affinity",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "enable_upload_suggestions",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "encryption",
+    "section": "bittorrent",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      },
+      {
+        "value": 2
+      }
+    ]
+  },
+  {
+    "key": "file_log_age",
+    "section": "behavior",
+    "type": "number",
+    "min": 1,
+    "max": 365,
+    "step": 1
+  },
+  {
+    "key": "file_log_age_type",
+    "section": "behavior",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      },
+      {
+        "value": 2
+      }
+    ]
+  },
+  {
+    "key": "file_log_backup_enabled",
+    "section": "behavior",
+    "type": "boolean"
+  },
+  {
+    "key": "file_log_delete_old",
+    "section": "behavior",
+    "type": "boolean"
+  },
+  {
+    "key": "file_log_enabled",
+    "section": "behavior",
+    "type": "boolean"
+  },
+  {
+    "key": "file_log_max_size",
+    "section": "behavior",
+    "type": "number",
+    "min": 1,
+    "max": 1024000,
+    "step": 1
+  },
+  {
+    "key": "file_log_path",
+    "section": "behavior",
+    "type": "string"
+  },
+  {
+    "key": "file_pool_size",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "hashing_threads",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "i2p_inbound_length",
+    "section": "advanced",
+    "type": "number",
+    "min": 0,
+    "max": 7,
+    "step": 1
+  },
+  {
+    "key": "i2p_inbound_quantity",
+    "section": "advanced",
+    "type": "number",
+    "min": 1,
+    "max": 16,
+    "step": 1
+  },
+  {
+    "key": "i2p_outbound_length",
+    "section": "advanced",
+    "type": "number",
+    "min": 0,
+    "max": 7,
+    "step": 1
+  },
+  {
+    "key": "i2p_outbound_quantity",
+    "section": "advanced",
+    "type": "number",
+    "min": 1,
+    "max": 16,
+    "step": 1
+  },
+  {
+    "key": "idn_support_enabled",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "limit_lan_peers",
+    "section": "speed",
+    "type": "boolean"
+  },
+  {
+    "key": "limit_tcp_overhead",
+    "section": "speed",
+    "type": "boolean"
+  },
+  {
+    "key": "limit_utp_rate",
+    "section": "speed",
+    "type": "boolean"
+  },
+  {
+    "key": "lsd",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "mark_of_the_web",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "max_active_checking_torrents",
+    "section": "bittorrent",
+    "type": "number",
+    "min": -1,
+    "step": 1
+  },
+  {
+    "key": "max_active_downloads",
+    "section": "bittorrent",
+    "type": "string"
+  },
+  {
+    "key": "max_active_torrents",
+    "section": "bittorrent",
+    "type": "string"
+  },
+  {
+    "key": "max_active_uploads",
+    "section": "bittorrent",
+    "type": "string"
+  },
+  {
+    "key": "max_concurrent_http_announces",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "max_connec",
+    "section": "advanced",
+    "type": "number",
+    "min": -1
+  },
+  {
+    "key": "max_connec_per_torrent",
+    "section": "advanced",
+    "type": "number",
+    "min": -1
+  },
+  {
+    "key": "max_inactive_seeding_time",
+    "section": "bittorrent",
+    "type": "number",
+    "min": -1
+  },
+  {
+    "key": "max_inactive_seeding_time_enabled",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "max_ratio",
+    "section": "bittorrent",
+    "type": "number",
+    "min": -1,
+    "step": 0.01
+  },
+  {
+    "key": "max_ratio_act",
+    "section": "bittorrent",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      },
+      {
+        "value": 3
+      },
+      {
+        "value": 2
+      }
+    ]
+  },
+  {
+    "key": "max_ratio_enabled",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "max_seeding_time",
+    "section": "bittorrent",
+    "type": "number",
+    "min": -1
+  },
+  {
+    "key": "max_seeding_time_enabled",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "max_uploads",
+    "section": "advanced",
+    "type": "number",
+    "min": -1
+  },
+  {
+    "key": "max_uploads_per_torrent",
+    "section": "advanced",
+    "type": "number",
+    "min": -1
+  },
+  {
+    "key": "memory_working_set_limit",
+    "section": "advanced",
+    "type": "number",
+    "min": -1,
+    "step": 1
+  },
+  {
+    "key": "outgoing_ports_max",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "outgoing_ports_min",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "peer_tos",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "peer_turnover",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "peer_turnover_cutoff",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "peer_turnover_interval",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "performance_warning",
+    "section": "behavior",
+    "type": "boolean"
+  },
+  {
+    "key": "pex",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "python_executable_path",
+    "section": "advanced",
+    "type": "string"
+  },
+  {
+    "key": "queueing_enabled",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "reannounce_when_address_changed",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "recheck_completed_torrents",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "request_queue_size",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "resolve_peer_countries",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "resume_data_storage_type",
+    "section": "advanced",
+    "type": "enum",
+    "options": [
+      {
+        "value": "Legacy"
+      },
+      {
+        "value": "SQLite"
+      }
+    ]
+  },
+  {
+    "key": "rss_auto_downloading_enabled",
+    "section": "rss",
+    "type": "boolean"
+  },
+  {
+    "key": "rss_download_repack_proper_episodes",
+    "section": "rss",
+    "type": "boolean"
+  },
+  {
+    "key": "rss_fetch_delay",
+    "section": "rss",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "rss_max_articles_per_feed",
+    "section": "rss",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "rss_processing_enabled",
+    "section": "rss",
+    "type": "boolean"
+  },
+  {
+    "key": "rss_refresh_interval",
+    "section": "rss",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "rss_smart_episode_filters",
+    "section": "rss",
+    "type": "textarea"
+  },
+  {
+    "key": "save_resume_data_interval",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "schedule_from_hour",
+    "section": "speed",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "schedule_from_min",
+    "section": "speed",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "schedule_to_hour",
+    "section": "speed",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "schedule_to_min",
+    "section": "speed",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "scheduler_days",
+    "section": "speed",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      },
+      {
+        "value": 2
+      },
+      {
+        "value": 3
+      },
+      {
+        "value": 4
+      },
+      {
+        "value": 5
+      },
+      {
+        "value": 6
+      },
+      {
+        "value": 7
+      },
+      {
+        "value": 8
+      },
+      {
+        "value": 9
+      }
+    ]
+  },
+  {
+    "key": "scheduler_enabled",
+    "section": "speed",
+    "type": "boolean"
+  },
+  {
+    "key": "send_buffer_low_watermark",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "send_buffer_watermark",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "send_buffer_watermark_factor",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "slow_torrent_dl_rate_threshold",
+    "section": "bittorrent",
+    "type": "string"
+  },
+  {
+    "key": "slow_torrent_inactive_timer",
+    "section": "bittorrent",
+    "type": "string"
+  },
+  {
+    "key": "slow_torrent_ul_rate_threshold",
+    "section": "bittorrent",
+    "type": "string"
+  },
+  {
+    "key": "socket_backlog_size",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "socket_receive_buffer_size",
+    "section": "advanced",
+    "type": "number",
+    "scale": 1024,
+    "unit": "KiB",
+    "min": 0
+  },
+  {
+    "key": "socket_send_buffer_size",
+    "section": "advanced",
+    "type": "number",
+    "scale": 1024,
+    "unit": "KiB",
+    "min": 0
+  },
+  {
+    "key": "ssrf_mitigation",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "stop_tracker_timeout",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "torrent_content_remove_option",
+    "section": "advanced",
+    "type": "enum",
+    "options": [
+      {
+        "value": "Delete"
+      },
+      {
+        "value": "MoveToTrash"
+      }
+    ]
+  },
+  {
+    "key": "torrent_file_size_limit",
+    "section": "advanced",
+    "type": "number",
+    "scale": 1048576,
+    "unit": "MiB"
+  },
+  {
+    "key": "up_limit",
+    "section": "speed",
+    "type": "number",
+    "scale": 1024,
+    "unit": "KiB/s",
+    "min": 0,
+    "step": 1
+  },
+  {
+    "key": "upload_choking_algorithm",
+    "section": "advanced",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      },
+      {
+        "value": 2
+      }
+    ]
+  },
+  {
+    "key": "upload_slots_behavior",
+    "section": "advanced",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      }
+    ]
+  },
+  {
+    "key": "upnp_lease_duration",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "use_https",
+    "section": "webui",
+    "type": "boolean",
+    "danger": true
+  },
+  {
+    "key": "utp_tcp_mixed_mode",
+    "section": "advanced",
+    "type": "enum",
+    "options": [
+      {
+        "value": 0
+      },
+      {
+        "value": 1
+      }
+    ]
+  },
+  {
+    "key": "validate_https_tracker_certificate",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "web_ui_address",
+    "section": "webui",
+    "type": "string",
+    "danger": true
+  },
+  {
+    "key": "web_ui_ban_duration",
+    "section": "webui",
+    "type": "number",
+    "min": 1,
+    "step": 1,
+    "danger": true
+  },
+  {
+    "key": "web_ui_clickjacking_protection_enabled",
+    "section": "webui",
+    "type": "boolean",
+    "danger": true
+  },
+  {
+    "key": "web_ui_csrf_protection_enabled",
+    "section": "webui",
+    "type": "boolean",
+    "danger": true
+  },
+  {
+    "key": "web_ui_domain_list",
+    "section": "webui",
+    "type": "textarea",
+    "danger": true
+  },
+  {
+    "key": "web_ui_host_header_validation_enabled",
+    "section": "webui",
+    "type": "boolean",
+    "danger": true
+  },
+  {
+    "key": "web_ui_https_cert_path",
+    "section": "webui",
+    "type": "string",
+    "danger": true
+  },
+  {
+    "key": "web_ui_https_key_path",
+    "section": "webui",
+    "type": "string",
+    "danger": true
+  },
+  {
+    "key": "web_ui_max_auth_fail_count",
+    "section": "webui",
+    "type": "number",
+    "min": 0,
+    "step": 1,
+    "danger": true
+  },
+  {
+    "key": "web_ui_password",
+    "section": "webui",
+    "type": "secret",
+    "secret": true,
+    "danger": true
+  },
+  {
+    "key": "web_ui_port",
+    "section": "webui",
+    "type": "string",
+    "danger": true
+  },
+  {
+    "key": "web_ui_secure_cookie_enabled",
+    "section": "webui",
+    "type": "boolean",
+    "danger": true
+  },
+  {
+    "key": "web_ui_session_timeout",
+    "section": "webui",
+    "type": "number",
+    "min": 0,
+    "step": 1,
+    "danger": true
+  },
+  {
+    "key": "web_ui_username",
+    "section": "webui",
+    "type": "string",
+    "danger": true
+  },
+  {
+    "key": "add_trackers_from_url_enabled",
+    "section": "bittorrent",
+    "type": "boolean"
+  },
+  {
+    "key": "add_trackers_url",
+    "section": "bittorrent",
+    "type": "string"
+  },
+  {
+    "key": "add_trackers_url_list",
+    "section": "advanced",
+    "type": "string",
+    "readonly": true
+  },
+  {
+    "key": "announce_port",
+    "section": "advanced",
+    "type": "number"
+  },
+  {
+    "key": "enable_multi_connections_from_same_peer_id",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "hostname_cache_ttl",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "i2p_inbound_length_variance",
+    "section": "advanced",
+    "type": "number",
+    "min": -7,
+    "max": 7,
+    "step": 1
+  },
+  {
+    "key": "i2p_outbound_length_variance",
+    "section": "advanced",
+    "type": "number",
+    "min": -7,
+    "max": 7,
+    "step": 1
+  },
+  {
+    "key": "ignore_ssl_errors",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "max_outstanding_block_requests",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "resolve_peer_host_names",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "save_statistics_interval",
+    "section": "advanced",
+    "type": "number",
+    "step": 1
+  },
+  {
+    "key": "seeding_outgoing_connections",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "share_limits_mode",
+    "section": "bittorrent",
+    "type": "enum",
+    "options": [
+      {
+        "value": "MatchAny"
+      },
+      {
+        "value": "MatchAll"
+      }
+    ]
+  },
+  {
+    "key": "shutdown_timeout",
+    "section": "advanced",
+    "type": "number"
+  },
+  {
+    "key": "start_paused",
+    "section": "advanced",
+    "type": "boolean"
+  },
+  {
+    "key": "store_search_job_results",
+    "section": "behavior",
+    "type": "boolean"
+  },
+  {
+    "key": "store_search_jobs",
+    "section": "behavior",
+    "type": "boolean"
+  },
+  {
+    "key": "web_ui_api_key",
+    "section": "webui",
+    "type": "secret",
+    "secret": true,
+    "readonly": true,
+    "danger": true
+  },
+  {
+    "key": "web_ui_sessions_count_limit",
+    "section": "webui",
+    "type": "number",
+    "step": 1,
+    "danger": true
+  },
+  {
+    "key": "webtorrent_stun_server",
+    "section": "advanced",
+    "type": "string"
+  }
+]

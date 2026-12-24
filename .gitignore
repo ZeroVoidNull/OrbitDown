@@ -1,0 +1,27 @@
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Keystores & local secrets
+.android-keystore-backup/
+*.jks
+*.keystore
+local.properties
+
+# Desktop (Electron + Vite)
+desktop/node_modules/
+desktop/out/
+desktop/dist/
+desktop/release/
+*.log
+
+# Android (Gradle)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/preferences.json
+android/app/src/main/assets/locales/

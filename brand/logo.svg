@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <mask id="orbit-cutout">
+      <rect width="256" height="256" fill="#fff"/>
+      <!-- Cutout for orbiting satellite dot -->
+      <circle cx="187" cy="69" r="24" fill="#000"/>
+      <!-- Clean geometric lower-center opening for downward arrow -->
+      <path d="M128 240 L74 186 L92 168 L128 204 L164 168 L182 186 Z" fill="#000"/>
+      <polygon points="104,226 152,226 128,250" fill="#000"/>
+    </mask>
+  </defs>
+  <!-- Orbital ring -->
+  <circle cx="128" cy="128" r="94" stroke="currentColor" stroke-width="18" mask="url(#orbit-cutout)"/>
+  <!-- Integrated sharp downward arrow -->
+  <path d="M119 128 H137 V195 L164 168 L177 181 L128 230 L79 181 L92 168 L119 195 Z" fill="currentColor"/>
+  <!-- Cobalt orbital dot -->
+  <circle cx="187" cy="69" r="14" fill="#2563EB"/>
+</svg>

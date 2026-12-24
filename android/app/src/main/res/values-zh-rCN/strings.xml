@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OrbitDown</string>
+
+    <string name="nav_transfers">任务</string>
+    <string name="nav_settings">设置</string>
+
+    <string name="login_title">连接 qBittorrent</string>
+    <string name="login_subtitle">支持局域网明文 HTTP 与 HTTPS · 兼容 4.x / 5.x</string>
+    <string name="login_server_url">服务器地址</string>
+    <string name="login_server_hint">http://192.168.1.10:8080</string>
+    <string name="login_username">用户名</string>
+    <string name="login_password">密码</string>
+    <string name="login_password_retained">留空沿用已保存密码</string>
+    <string name="login_bypass_proxy">绕过系统代理（局域网直连）</string>
+    <string name="login_self_signed">允许自签名 HTTPS 证书</string>
+    <string name="login_test">测试连接</string>
+    <string name="login_testing">正在测试…</string>
+    <string name="login_connect">连接并登录</string>
+    <string name="login_connecting">正在连接…</string>
+    <string name="login_test_ok">连接成功 · qBittorrent %1$s</string>
+
+    <string name="status_all">全部</string>
+    <string name="status_downloading">下载中</string>
+    <string name="status_seeding">做种中</string>
+    <string name="status_paused">已暂停</string>
+    <string name="status_completed">已完成</string>
+    <string name="status_error">异常</string>
+    <string name="status_stalled">等待连接</string>
+    <string name="status_queued">排队中</string>
+    <string name="status_checking">校验中</string>
+    <string name="status_moving">移动中</string>
+    <string name="status_metadata">获取元数据</string>
+    <string name="status_missing_files">文件丢失</string>
+
+    <string name="summary_down">下载</string>
+    <string name="summary_up">上传</string>
+    <string name="summary_free">可用</string>
+    <string name="summary_alt_speed">备用限速</string>
+    <string name="summary_sync_error">同步中断</string>
+
+    <string name="search_torrents">搜索任务</string>
+    <string name="search_preferences">搜索设置</string>
+    <string name="section_active">正在下载</string>
+    <string name="section_other">其他任务</string>
+    <string name="empty_torrents">暂无任务</string>
+    <string name="selected_count">已选 %1$d 项</string>
+
+    <string name="action_add">添加</string>
+    <string name="action_resume">继续</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_resume_all">全部开始</string>
+    <string name="action_pause_all">全部暂停</string>
+    <string name="action_recheck">重新校验</string>
+    <string name="action_reannounce">重新汇报</string>
+    <string name="action_delete">删除</string>
+    <string name="action_delete_files">同时删除磁盘文件</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_save">保存</string>
+    <string name="action_done">完成</string>
+    <string name="action_close">关闭</string>
+    <string name="action_filter">排序与筛选</string>
+    <string name="action_more">更多</string>
+    <string name="action_sign_out">退出登录</string>
+    <string name="action_forget_credentials">清除已保存凭据</string>
+
+    <string name="sort_label">排序方式</string>
+    <string name="sort_added">添加时间</string>
+    <string name="sort_name">名称</string>
+    <string name="sort_size">大小</string>
+    <string name="sort_progress">进度</string>
+    <string name="sort_speed">下载速度</string>
+    <string name="category_label">分类</string>
+    <string name="uncategorized">未分类</string>
+
+    <string name="add_title">添加下载</string>
+    <string name="add_links_hint">磁力或 HTTP(S) 链接（每行一个）</string>
+    <string name="add_pick_files">选择 .torrent 文件</string>
+    <string name="add_files_selected">已选 %1$d 个 .torrent 文件</string>
+    <string name="add_paused">添加后暂停</string>
+    <string name="add_success">任务已添加</string>
+
+    <string name="detail_overview">概览</string>
+    <string name="detail_files">文件</string>
+    <string name="detail_trackers">Tracker</string>
+    <string name="detail_size">大小</string>
+    <string name="detail_ratio">分享率</string>
+    <string name="detail_eta">剩余时间</string>
+    <string name="detail_save_path">保存路径</string>
+    <string name="detail_no_files">暂无文件信息</string>
+    <string name="detail_no_trackers">暂无 Tracker</string>
+    <string name="detail_tracker_working">正常（%1$d 节点）</string>
+    <string name="detail_tracker_error">连接失败</string>
+    <string name="detail_tracker_waiting">等待连接</string>
+    <string name="prio_skip">不下载</string>
+    <string name="prio_normal">正常</string>
+    <string name="prio_high">高</string>
+    <string name="prio_max">最高</string>
+
+    <string name="settings_connection">连接</string>
+    <string name="settings_appearance">外观与语言</string>
+    <string name="settings_theme">主题</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="settings_language">语言</string>
+    <string name="lang_system">跟随系统</string>
+    <string name="lang_en">English</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="settings_qbit">qBittorrent 偏好设置</string>
+    <string name="settings_save_changes">保存 %1$d 项修改</string>
+    <string name="settings_saved">设置已保存</string>
+    <string name="settings_secret_configured">已设置</string>
+
+    <string name="err_invalid_url">请输入有效的 HTTP 或 HTTPS 服务器地址。</string>
+    <string name="err_username_required">请输入用户名。</string>
+    <string name="err_password_required">请输入密码。</string>
+    <string name="err_auth_failed">qBittorrent 用户名或密码不正确。</string>
+    <string name="err_csrf_or_banned">访问被拒绝（HTTP 403），请检查 IP 封禁或 Host 验证设置。</string>
+    <string name="err_session_rejected">会话已失效或被拒绝（HTTP 403）。</string>
+    <string name="err_unsupported_version">不支持的 qBittorrent 版本（%1$s），需要 4.x 或 5.x。</string>
+    <string name="err_tls_self_signed">HTTPS 证书不受信任，若使用局域网自签名证书请开启“允许自签名 HTTPS 证书”。</string>
+    <string name="err_timeout">连接超时，请检查主机是否可达与局域网网络。</string>
+    <string name="err_network">网络错误：%1$s</string>
+    <string name="err_http">服务器返回 HTTP %1$d。</string>
+    <string name="err_add_failed">qBittorrent 未能添加该任务。</string>
+</resources>

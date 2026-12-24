@@ -1,0 +1,245 @@
+package com.orbitdown.android.ui.login
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbitdown.android.R
+import com.orbitdown.android.data.AppUiState
+import com.orbitdown.android.data.AppViewModel
+import com.orbitdown.android.domain.ConnectionValidator
+import com.orbitdown.android.ui.theme.formatQbitError
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun LoginScreen(
+    uiState: AppUiState,
+    viewModel: AppViewModel,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var url by remember(uiState.profile.url) { mutableStateOf(uiState.profile.url) }
+    var username by remember(uiState.profile.username) { mutableStateOf(uiState.profile.username) }
+    var password by remember { mutableStateOf("") }
+    var bypassProxy by remember(uiState.profile.bypassProxy) { mutableStateOf(uiState.profile.bypassProxy) }
+    var allowInvalidCerts by remember(uiState.profile.allowInvalidCerts) {
+        mutableStateOf(uiState.profile.allowInvalidCerts)
+    }
+    var busyMode by remember { mutableStateOf<String?>(null) }
+    var errorText by remember(uiState.lastAuthError) {
+        mutableStateOf(uiState.lastAuthError?.let { formatQbitError(context, it) } ?: "")
+    }
+    var testedVersion by remember { mutableStateOf("") }
+
+    val retainSaved = ConnectionValidator.canRetainPassword(uiState.profile, url, username)
+
+    fun validate(): String? {
+        if (!ConnectionValidator.isValidUrl(url)) return context.getString(R.string.err_invalid_url)
+        if (username.trim().isEmpty()) return context.getString(R.string.err_username_required)
+        if (password.isEmpty() && !retainSaved) return context.getString(R.string.err_password_required)
+        return null
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(title = stringResource(R.string.login_title))
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.login_subtitle),
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TextField(
+                        value = url,
+                        onValueChange = {
+                            url = it
+                            errorText = ""
+                            testedVersion = ""
+                        },
+                        label = stringResource(R.string.login_server_url),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        value = username,
+                        onValueChange = {
+                            username = it
+                            errorText = ""
+                            testedVersion = ""
+                        },
+                        label = stringResource(R.string.login_username),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            errorText = ""
+                            testedVersion = ""
+                        },
+                        label = if (retainSaved) {
+                            stringResource(R.string.login_password_retained)
+                        } else {
+                            stringResource(R.string.login_password)
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    SwitchPreference(
+                        title = stringResource(R.string.login_bypass_proxy),
+                        checked = bypassProxy,
+                        onCheckedChange = { bypassProxy = it },
+                    )
+                    SwitchPreference(
+                        title = stringResource(R.string.login_self_signed),
+                        checked = allowInvalidCerts,
+                        onCheckedChange = { allowInvalidCerts = it },
+                    )
+                }
+            }
+
+            if (errorText.isNotEmpty()) {
+                Text(
+                    text = errorText,
+                    fontSize = 13.sp,
+                    color = Color(0xFFDC2626),
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            if (testedVersion.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.login_test_ok, testedVersion),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF16A34A),
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
+                    onClick = {
+                        val err = validate()
+                        if (err != null) {
+                            errorText = err
+                            return@Button
+                        }
+                        busyMode = "test"
+                        errorText = ""
+                        testedVersion = ""
+                        scope.launch {
+                            try {
+                                val caps = viewModel.testConnection(
+                                    url, username, password, bypassProxy, allowInvalidCerts,
+                                )
+                                testedVersion = caps.version
+                            } catch (e: Exception) {
+                                errorText = formatQbitError(context, e)
+                            } finally {
+                                busyMode = null
+                            }
+                        }
+                    },
+                    enabled = busyMode == null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        if (busyMode == "test") stringResource(R.string.login_testing)
+                        else stringResource(R.string.login_test),
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        val err = validate()
+                        if (err != null) {
+                            errorText = err
+                            return@Button
+                        }
+                        busyMode = "connect"
+                        errorText = ""
+                        testedVersion = ""
+                        scope.launch {
+                            try {
+                                viewModel.login(url, username, password, bypassProxy, allowInvalidCerts)
+                                password = ""
+                            } catch (e: Exception) {
+                                errorText = formatQbitError(context, e)
+                            } finally {
+                                busyMode = null
+                            }
+                        }
+                    },
+                    enabled = busyMode == null,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = if (busyMode == "connect") stringResource(R.string.login_connecting)
+                        else stringResource(R.string.login_connect),
+                        color = MiuixTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+        }
+    }
+}

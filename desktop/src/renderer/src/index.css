@@ -1,0 +1,162 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #141518;
+  --sidebar: #f6f6f7;
+  --toolbar: #fbfbfc;
+  --card: #ffffff;
+  --card-foreground: #141518;
+  --popover: #ffffff;
+  --popover-foreground: #141518;
+  --primary: #18191d;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f2f4;
+  --secondary-foreground: #141518;
+  --muted: #f1f2f4;
+  --muted-foreground: #5c606a;
+  --subtle-foreground: #8b909c;
+  --accent: #eceef1;
+  --accent-foreground: #141518;
+  --selected: #e7eef8;
+  --selected-border: #bfd4f2;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e4e5e9;
+  --border-strong: #d4d6dc;
+  --input: #e4e5e9;
+  --ring: #2563eb;
+  --tone-blue: #2563eb;
+  --tone-green: #16a34a;
+  --tone-amber: #d97706;
+  --tone-red: #dc2626;
+  --radius: 0.4375rem;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #141518;
+  --foreground: #eceef2;
+  --sidebar: #101114;
+  --toolbar: #17181c;
+  --card: #1a1c21;
+  --card-foreground: #eceef2;
+  --popover: #1c1e24;
+  --popover-foreground: #eceef2;
+  --primary: #f2f4f8;
+  --primary-foreground: #111215;
+  --secondary: #1e2026;
+  --secondary-foreground: #eceef2;
+  --muted: #1c1e23;
+  --muted-foreground: #989eaa;
+  --subtle-foreground: #666c78;
+  --accent: #23262d;
+  --accent-foreground: #eceef2;
+  --selected: #1c283d;
+  --selected-border: #2c446c;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #252830;
+  --border-strong: #323641;
+  --input: #2a2e38;
+  --ring: #60a5fa;
+  --tone-blue: #60a5fa;
+  --tone-green: #4ade80;
+  --tone-amber: #fbbf24;
+  --tone-red: #f87171;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-toolbar: var(--toolbar);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-selected: var(--selected);
+  --color-selected-border: var(--selected-border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-tone-blue: var(--tone-blue);
+  --color-tone-green: var(--tone-green);
+  --color-tone-amber: var(--tone-amber);
+  --color-tone-red: var(--tone-red);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Segoe UI", sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  input,
+  textarea,
+  [data-selectable="true"] {
+    user-select: text;
+  }
+}
+
+.app-drag {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 134, 148, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 134, 148, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

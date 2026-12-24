@@ -1,0 +1,22 @@
+appId: com.orbitdown.desktop
+productName: OrbitDown
+directories:
+  output: release
+files:
+  - out/**/*
+  - package.json
+mac:
+  icon: ../brand/icon.icns
+  category: public.app-category.utilities
+  target:
+    - dmg
+    - zip
+win:
+  icon: ../brand/icon.ico
+  target:
+    - nsis
+linux:
+  icon: ../brand/app-icon-1024.png
+  category: Network
+  target:
+    - AppImage
