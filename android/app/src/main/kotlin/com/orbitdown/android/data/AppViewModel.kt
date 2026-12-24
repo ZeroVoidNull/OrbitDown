@@ -6,7 +6,9 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbitdown.android.domain.ConnectionProfile
+import com.orbitdown.android.domain.ConnectionValidator
 import com.orbitdown.android.domain.LanguagePreference
+import com.orbitdown.android.domain.LiveUpdateFormatter
 import com.orbitdown.android.domain.QbitCapabilities
 import com.orbitdown.android.domain.QbitException
 import com.orbitdown.android.domain.StatusKey
@@ -43,11 +45,13 @@ data class AppUiState(
     val theme: ThemePreference = ThemePreference.SYSTEM,
     val language: LanguagePreference = LanguagePreference.SYSTEM,
     val glassEnabled: Boolean = true,
+    val liveUpdatesEnabled: Boolean = true,
     val lastAuthError: QbitException? = null,
 )
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val store = CredentialStore(application)
+    private val liveUpdates = LiveUpdatesController(application)
     val client = QbitClient(onUnauthorized = { handleUnauthorized() })
 
     private val _state = MutableStateFlow(AppUiState())
@@ -62,12 +66,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val theme = store.readTheme()
             val lang = store.readLanguage()
             val glassEnabled = store.readGlassEffect()
+            val liveUpdatesEnabled = store.readLiveUpdates()
             val profile = store.readProfile()
             _state.update {
                 it.copy(
                     theme = theme,
                     language = lang,
                     glassEnabled = glassEnabled,
+                    liveUpdatesEnabled = liveUpdatesEnabled,
                     profile = profile,
                 )
             }
@@ -158,6 +164,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun signOut(forgetCredentials: Boolean = false) {
         pollJob?.cancel()
+        liveUpdates.cancel()
         client.clearSession()
         rid = 0
         viewModelScope.launch {
@@ -178,6 +185,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun handleUnauthorized() {
         pollJob?.cancel()
+        liveUpdates.cancel()
         client.clearSession()
         rid = 0
         _state.update {
@@ -219,6 +227,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     syncDegraded = false,
                 )
             }
+            refreshLiveUpdateNotification()
         } catch (_: Exception) {
             failures = minOf(failures + 1, 6)
             _state.update { it.copy(syncDegraded = true) }
@@ -238,6 +247,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setGlassEnabled(enabled: Boolean) {
         _state.update { it.copy(glassEnabled = enabled) }
         viewModelScope.launch { store.saveGlassEffect(enabled) }
+    }
+
+    fun setLiveUpdatesEnabled(enabled: Boolean) {
+        _state.update { it.copy(liveUpdatesEnabled = enabled) }
+        viewModelScope.launch { store.saveLiveUpdates(enabled) }
+        refreshLiveUpdateNotification()
+    }
+
+    fun refreshLiveUpdateNotification() {
+        val cur = _state.value
+        if (!cur.authenticated || !cur.liveUpdatesEnabled) {
+            liveUpdates.cancel()
+            return
+        }
+        val snapshot = LiveUpdateFormatter.computeSnapshot(cur.torrents.values, cur.transfer)
+        liveUpdates.update(snapshot, ConnectionValidator.displayHost(cur.profile.url))
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        liveUpdates.cancel()
     }
 
     fun setLanguage(lang: LanguagePreference) {

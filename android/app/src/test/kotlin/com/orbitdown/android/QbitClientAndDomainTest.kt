@@ -3,10 +3,13 @@ package com.orbitdown.android
 import com.orbitdown.android.data.QbitClient
 import com.orbitdown.android.domain.ConnectionValidator
 import com.orbitdown.android.domain.Formatters
+import com.orbitdown.android.domain.LiveUpdateFormatter
 import com.orbitdown.android.domain.MainDataDto
 import com.orbitdown.android.domain.StatusKey
+import com.orbitdown.android.domain.Torrent
 import com.orbitdown.android.domain.TorrentFilters
 import com.orbitdown.android.domain.TorrentSort
+import com.orbitdown.android.domain.TransferState
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -115,5 +118,55 @@ class QbitClientAndDomainTest {
         val paused = TorrentFilters.filterAndSort(merged.values, "", StatusKey.PAUSED, "", TorrentSort.ADDED)
         assertEquals(listOf("h2"), paused.map { it.hash })
         assertEquals("1.00 MiB", Formatters.bytes(1024L * 1024L))
+    }
+
+    @Test
+    fun computesLiveUpdateSnapshotAndDismissesWhenIdle() {
+        val pausedOnly = listOf(
+            Torrent(hash = "p1", name = "Paused", state = "stoppedDL", progress = 0.4, size = 1000L),
+            Torrent(hash = "s1", name = "Seeding", state = "uploading", progress = 1.0, size = 2000L, upspeed = 500L),
+        )
+        assertNull(LiveUpdateFormatter.computeSnapshot(pausedOnly, TransferState(upInfoSpeed = 500L)))
+
+        val active = listOf(
+            Torrent(
+                hash = "a1",
+                name = "Linux ISO",
+                state = "downloading",
+                progress = 0.5,
+                size = 1_000L,
+                dlspeed = 2_000_000L,
+                eta = 120L,
+            ),
+            Torrent(
+                hash = "a2",
+                name = "Kernel Source",
+                state = "downloading",
+                progress = 0.2,
+                size = 3_000L,
+                dlspeed = 1_000_000L,
+                eta = 360L,
+            ),
+        )
+        val snap = LiveUpdateFormatter.computeSnapshot(
+            active,
+            TransferState(dlInfoSpeed = 3_000_000L, upInfoSpeed = 250_000L),
+        )
+        assertNotNull(snap)
+        assertEquals(2, snap!!.activeCount)
+        assertEquals("Linux ISO", snap.primaryName)
+        // Weighted progress: (1000*0.5 + 3000*0.2) / 4000 = 1100 / 4000 = 27.5% -> 28%
+        assertEquals(28, snap.progressPercent)
+        assertFalse(snap.indeterminate)
+        assertEquals(360L, snap.etaSeconds)
+        assertEquals("28%", snap.shortCriticalText)
+
+        val meta = listOf(
+            Torrent(hash = "m1", name = "Magnet", state = "metaDL", progress = 0.0, size = 0L, dlspeed = 0L),
+        )
+        val metaSnap = LiveUpdateFormatter.computeSnapshot(meta, TransferState())
+        assertNotNull(metaSnap)
+        assertTrue(metaSnap!!.indeterminate)
+        assertEquals("Meta", metaSnap.shortCriticalText)
     }
 }

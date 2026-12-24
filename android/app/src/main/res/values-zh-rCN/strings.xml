@@ -110,6 +110,16 @@
     <string name="settings_glass_effect">玻璃效果</string>
     <string name="settings_glass_effect_summary">为顶栏、悬浮导航栏、悬浮按钮和弹窗启用玻璃材质</string>
     <string name="settings_glass_effect_unsupported">需要 Android 13 及以上系统</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_live_updates">实时更新（Live Updates）</string>
+    <string name="settings_live_updates_summary">以 Android 实时更新样式展示下载进度与速率</string>
+    <string name="settings_live_updates_legacy_summary">以常驻进度通知展示下载状态（完整实时更新需 Android 16+）</string>
+    <string name="settings_live_updates_permission">实时更新系统权限</string>
+    <string name="settings_live_updates_status_ready">已授权</string>
+    <string name="settings_live_updates_status_needed">前往系统设置开启</string>
+    <string name="live_update_channel_name">实时下载进度</string>
+    <string name="live_update_channel_desc">实时展示进行中的下载进度与传输速率</string>
+    <string name="live_update_multi_title">正在下载 %1$d 个任务</string>
     <string name="settings_qbit">qBittorrent 偏好设置</string>
     <string name="settings_save_changes">保存 %1$d 项修改</string>
     <string name="settings_saved">设置已保存</string>

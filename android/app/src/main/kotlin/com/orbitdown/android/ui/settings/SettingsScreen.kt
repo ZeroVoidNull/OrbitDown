@@ -1,5 +1,9 @@
 package com.orbitdown.android.ui.settings
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,12 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,9 +30,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.orbitdown.android.R
 import com.orbitdown.android.data.AppUiState
 import com.orbitdown.android.data.AppViewModel
+import com.orbitdown.android.data.LiveUpdatesController
 import com.orbitdown.android.domain.LanguagePreference
 import com.orbitdown.android.domain.PreferenceFieldSpec
 import com.orbitdown.android.domain.PreferenceLocaleBundle
@@ -65,6 +74,28 @@ fun SettingsTabContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var permissionRefreshTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissionRefreshTick++
+                viewModel.refreshLiveUpdateNotification()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        permissionRefreshTick++
+        if (granted) {
+            viewModel.setLiveUpdatesEnabled(true)
+        }
+    }
 
     var specs by remember { mutableStateOf<List<PreferenceFieldSpec>>(emptyList()) }
     var localeBundle by remember { mutableStateOf(PreferenceLocaleBundle()) }
@@ -197,6 +228,54 @@ fun SettingsTabContent(
                         enabled = glassSupported,
                         onCheckedChange = viewModel::setGlassEnabled,
                     )
+                }
+            }
+        }
+
+        item {
+            val promotedSupported = LiveUpdatesController.isPromotedPlatformSupported()
+            val hasNotifPerm = remember(permissionRefreshTick) {
+                LiveUpdatesController.hasNotificationPermission(context)
+            }
+            val canPromote = remember(permissionRefreshTick) {
+                LiveUpdatesController.canPostPromotedNotifications(context)
+            }
+            SmallTitle(text = stringResource(R.string.settings_notifications))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    SwitchPreference(
+                        title = stringResource(R.string.settings_live_updates),
+                        summary = stringResource(
+                            if (promotedSupported) R.string.settings_live_updates_summary
+                            else R.string.settings_live_updates_legacy_summary,
+                        ),
+                        checked = uiState.liveUpdatesEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPerm) {
+                                viewModel.setLiveUpdatesEnabled(true)
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                viewModel.setLiveUpdatesEnabled(enabled)
+                            }
+                        },
+                    )
+                    if (uiState.liveUpdatesEnabled && (promotedSupported || !hasNotifPerm)) {
+                        val ready = hasNotifPerm && (!promotedSupported || canPromote)
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_live_updates_permission),
+                            endActions = {
+                                Text(
+                                    text = stringResource(
+                                        if (ready) R.string.settings_live_updates_status_ready
+                                        else R.string.settings_live_updates_status_needed,
+                                    ),
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            },
+                            onClick = { LiveUpdatesController.openLiveUpdateSettings(context) },
+                        )
+                    }
                 }
             }
         }

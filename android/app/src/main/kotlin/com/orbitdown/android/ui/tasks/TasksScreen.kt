@@ -1,6 +1,10 @@
 package com.orbitdown.android.ui.tasks
 
+import android.Manifest
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -32,11 +36,13 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitdown.android.R
 import com.orbitdown.android.data.AppUiState
 import com.orbitdown.android.data.AppViewModel
+import com.orbitdown.android.data.LiveUpdatesController
 import com.orbitdown.android.domain.ConnectionValidator
 import com.orbitdown.android.domain.Formatters
 import com.orbitdown.android.domain.StatusKey
@@ -106,6 +113,26 @@ fun MainShellScreen(
     val tasksScrollBehavior = MiuixScrollBehavior()
     val settingsScrollBehavior = MiuixScrollBehavior()
     val activeScrollBehavior = if (activeTab == 0) tasksScrollBehavior else settingsScrollBehavior
+
+    var notificationPrompted by rememberSaveable { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            viewModel.refreshLiveUpdateNotification()
+        }
+    }
+    LaunchedEffect(uiState.liveUpdatesEnabled) {
+        if (
+            uiState.liveUpdatesEnabled &&
+            !notificationPrompted &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !LiveUpdatesController.hasNotificationPermission(context)
+        ) {
+            notificationPrompted = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     fun toast(msg: String) {
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()

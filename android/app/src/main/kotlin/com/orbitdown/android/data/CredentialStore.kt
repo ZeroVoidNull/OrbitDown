@@ -37,6 +37,7 @@ class CredentialStore(private val context: Context) {
     private val kTheme = stringPreferencesKey("app_theme")
     private val kLanguage = stringPreferencesKey("app_language")
     private val kGlassEffect = booleanPreferencesKey("app_glass_effect")
+    private val kLiveUpdates = booleanPreferencesKey("app_live_updates")
 
     private fun getOrCreateKey(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -160,5 +161,13 @@ class CredentialStore(private val context: Context) {
 
     suspend fun saveGlassEffect(enabled: Boolean) {
         context.orbitDataStore.edit { it[kGlassEffect] = enabled }
+    }
+
+    suspend fun readLiveUpdates(): Boolean {
+        return context.orbitDataStore.data.first()[kLiveUpdates] ?: true
+    }
+
+    suspend fun saveLiveUpdates(enabled: Boolean) {
+        context.orbitDataStore.edit { it[kLiveUpdates] = enabled }
     }
 }

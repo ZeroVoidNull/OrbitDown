@@ -110,6 +110,16 @@
     <string name="settings_glass_effect">Glass effect</string>
     <string name="settings_glass_effect_summary">Apply frosted glass styling to bars, floating buttons, and dialogs</string>
     <string name="settings_glass_effect_unsupported">Requires Android 13 or later</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_live_updates">Live Updates</string>
+    <string name="settings_live_updates_summary">Show active download progress as an Android Live Update</string>
+    <string name="settings_live_updates_legacy_summary">Show active download progress as an ongoing notification (full Live Updates require Android 16+)</string>
+    <string name="settings_live_updates_permission">Live Updates permission</string>
+    <string name="settings_live_updates_status_ready">Enabled</string>
+    <string name="settings_live_updates_status_needed">Allow in system settings</string>
+    <string name="live_update_channel_name">Live transfer progress</string>
+    <string name="live_update_channel_desc">Shows live download progress and transfer speed</string>
+    <string name="live_update_multi_title">Downloading %1$d torrents</string>
     <string name="settings_qbit">qBittorrent Preferences</string>
     <string name="settings_save_changes">Save %1$d change(s)</string>
     <string name="settings_saved">Preferences saved</string>
