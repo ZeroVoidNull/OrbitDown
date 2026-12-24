@@ -19,7 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -33,7 +33,9 @@ import com.orbitdown.android.domain.PreferenceFieldSpec
 import com.orbitdown.android.domain.PreferenceLocaleBundle
 import com.orbitdown.android.domain.PreferencesHelper
 import com.orbitdown.android.domain.ThemePreference
+import com.orbitdown.android.ui.theme.OrbitDialog
 import com.orbitdown.android.ui.theme.formatQbitError
+import com.orbitdown.android.ui.theme.isGlassEffectSupported
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -42,13 +44,14 @@ import kotlinx.serialization.json.contentOrNull
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 import java.util.Locale
 
 @Composable
@@ -56,6 +59,8 @@ fun SettingsTabContent(
     uiState: AppUiState,
     viewModel: AppViewModel,
     contentPadding: PaddingValues,
+    scrollBehavior: ScrollBehavior,
+    backdrop: Backdrop?,
     onNotice: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -112,7 +117,9 @@ fun SettingsTabContent(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentPadding = PaddingValues(
             start = 14.dp,
             end = 14.dp,
@@ -178,6 +185,17 @@ fun SettingsTabContent(
                             }
                             viewModel.setLanguage(next)
                         },
+                    )
+                    val glassSupported = isGlassEffectSupported()
+                    SwitchPreference(
+                        title = stringResource(R.string.settings_glass_effect),
+                        summary = stringResource(
+                            if (glassSupported) R.string.settings_glass_effect_summary
+                            else R.string.settings_glass_effect_unsupported,
+                        ),
+                        checked = glassSupported && uiState.glassEnabled,
+                        enabled = glassSupported,
+                        onCheckedChange = viewModel::setGlassEnabled,
                     )
                 }
             }
@@ -279,9 +297,10 @@ fun SettingsTabContent(
                 if (spec.secret) "" else (draft[spec.key] as? JsonPrimitive)?.contentOrNull ?: "",
             )
         }
-        WindowDialog(
+        OrbitDialog(
             show = true,
             title = label,
+            backdrop = backdrop,
             onDismissRequest = { editingSpec = null },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

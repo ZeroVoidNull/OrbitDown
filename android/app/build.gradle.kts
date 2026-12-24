@@ -68,6 +68,8 @@ dependencies {
 
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)
+    implementation(libs.miuix.blur)
+    implementation(libs.miuix.glass)
 
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)

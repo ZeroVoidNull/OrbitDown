@@ -42,6 +42,7 @@ data class AppUiState(
     val sort: TorrentSort = TorrentSort.ADDED,
     val theme: ThemePreference = ThemePreference.SYSTEM,
     val language: LanguagePreference = LanguagePreference.SYSTEM,
+    val glassEnabled: Boolean = true,
     val lastAuthError: QbitException? = null,
 )
 
@@ -60,8 +61,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val theme = store.readTheme()
             val lang = store.readLanguage()
+            val glassEnabled = store.readGlassEffect()
             val profile = store.readProfile()
-            _state.update { it.copy(theme = theme, language = lang, profile = profile) }
+            _state.update {
+                it.copy(
+                    theme = theme,
+                    language = lang,
+                    glassEnabled = glassEnabled,
+                    profile = profile,
+                )
+            }
 
             if (profile.configured && profile.passwordSaved) {
                 val pw = store.readPassword(profile.url, profile.username)
@@ -224,6 +233,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(theme: ThemePreference) {
         _state.update { it.copy(theme = theme) }
         viewModelScope.launch { store.saveTheme(theme) }
+    }
+
+    fun setGlassEnabled(enabled: Boolean) {
+        _state.update { it.copy(glassEnabled = enabled) }
+        viewModelScope.launch { store.saveGlassEffect(enabled) }
     }
 
     fun setLanguage(lang: LanguagePreference) {

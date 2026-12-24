@@ -36,6 +36,7 @@ class CredentialStore(private val context: Context) {
     private val kPasswordScope = stringPreferencesKey("conn_pw_scope")
     private val kTheme = stringPreferencesKey("app_theme")
     private val kLanguage = stringPreferencesKey("app_language")
+    private val kGlassEffect = booleanPreferencesKey("app_glass_effect")
 
     private fun getOrCreateKey(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -151,5 +152,13 @@ class CredentialStore(private val context: Context) {
 
     suspend fun saveLanguage(lang: LanguagePreference) {
         context.orbitDataStore.edit { it[kLanguage] = lang.name }
+    }
+
+    suspend fun readGlassEffect(): Boolean {
+        return context.orbitDataStore.data.first()[kGlassEffect] ?: true
+    }
+
+    suspend fun saveGlassEffect(enabled: Boolean) {
+        context.orbitDataStore.edit { it[kGlassEffect] = enabled }
     }
 }

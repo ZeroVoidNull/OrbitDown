@@ -22,10 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +61,12 @@ import com.orbitdown.android.domain.TorrentSort
 import com.orbitdown.android.ui.add.AddTorrentDialog
 import com.orbitdown.android.ui.detail.TorrentDetailDialog
 import com.orbitdown.android.ui.settings.SettingsTabContent
+import com.orbitdown.android.ui.theme.OrbitDialog
+import com.orbitdown.android.ui.theme.OrbitTopBar
+import com.orbitdown.android.ui.theme.OrbitTopBarActionButton
 import com.orbitdown.android.ui.theme.formatQbitError
+import com.orbitdown.android.ui.theme.orbitBackdrop
+import com.orbitdown.android.ui.theme.rememberOrbitBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
@@ -68,15 +74,17 @@ import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun MainShellScreen(
@@ -94,13 +102,18 @@ fun MainShellScreen(
     var selecting by remember { mutableStateOf(false) }
     var selectedHashes by remember { mutableStateOf<Set<String>>(emptySet()) }
 
+    val activeBackdrop = rememberOrbitBackdrop(enabled = uiState.glassEnabled)
+    val tasksScrollBehavior = MiuixScrollBehavior()
+    val settingsScrollBehavior = MiuixScrollBehavior()
+    val activeScrollBehavior = if (activeTab == 0) tasksScrollBehavior else settingsScrollBehavior
+
     fun toast(msg: String) {
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            OrbitTopBar(
                 title = if (selecting) {
                     stringResource(R.string.selected_count, selectedHashes.size)
                 } else if (activeTab == 0) {
@@ -108,10 +121,12 @@ fun MainShellScreen(
                 } else {
                     stringResource(R.string.nav_settings)
                 },
+                backdrop = activeBackdrop,
+                scrollBehavior = activeScrollBehavior,
                 actions = {
                     if (activeTab == 0) {
                         if (selecting) {
-                            IconButton(
+                            OrbitTopBarActionButton(
                                 onClick = {
                                     scope.launch {
                                         runCatching { viewModel.startTorrents(selectedHashes.toList()) }
@@ -120,10 +135,11 @@ fun MainShellScreen(
                                         selectedHashes = emptySet()
                                     }
                                 },
+                                backdrop = activeBackdrop,
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.action_resume))
                             }
-                            IconButton(
+                            OrbitTopBarActionButton(
                                 onClick = {
                                     scope.launch {
                                         runCatching { viewModel.stopTorrents(selectedHashes.toList()) }
@@ -132,10 +148,11 @@ fun MainShellScreen(
                                         selectedHashes = emptySet()
                                     }
                                 },
+                                backdrop = activeBackdrop,
                             ) {
                                 Icon(Icons.Rounded.Pause, contentDescription = stringResource(R.string.action_pause))
                             }
-                            IconButton(
+                            OrbitTopBarActionButton(
                                 onClick = {
                                     scope.launch {
                                         runCatching {
@@ -145,6 +162,7 @@ fun MainShellScreen(
                                         selectedHashes = emptySet()
                                     }
                                 },
+                                backdrop = activeBackdrop,
                             ) {
                                 Icon(
                                     Icons.Rounded.Delete,
@@ -153,10 +171,16 @@ fun MainShellScreen(
                                 )
                             }
                         } else {
-                            IconButton(onClick = { showFilter = true }) {
+                            OrbitTopBarActionButton(
+                                onClick = { showFilter = true },
+                                backdrop = activeBackdrop,
+                            ) {
                                 Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.action_filter))
                             }
-                            IconButton(onClick = { showMore = true }) {
+                            OrbitTopBarActionButton(
+                                onClick = { showMore = true },
+                                backdrop = activeBackdrop,
+                            ) {
                                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
                             }
                         }
@@ -164,186 +188,238 @@ fun MainShellScreen(
                 },
             )
         },
-        // User-requested floating pill navigation bar
+        // User-requested floating pill navigation bar (glass or crisp Miuix)
         bottomBar = {
-            FloatingNavigationBar {
-                FloatingNavigationBarItem(
-                    selected = activeTab == 0,
-                    onClick = { activeTab = 0 },
-                    icon = Icons.Rounded.List,
-                    label = stringResource(R.string.nav_transfers),
-                )
-                FloatingNavigationBarItem(
-                    selected = activeTab == 1,
-                    onClick = {
-                        activeTab = 1
-                        selecting = false
-                        selectedHashes = emptySet()
+            val transfersLabel = stringResource(R.string.nav_transfers)
+            val settingsLabel = stringResource(R.string.nav_settings)
+            if (activeBackdrop != null) {
+                GlassNavigationBar(
+                    items = listOf(
+                        GlassNavigationItem(
+                            icon = Icons.AutoMirrored.Rounded.List,
+                            label = transfersLabel,
+                        ),
+                        GlassNavigationItem(
+                            icon = Icons.Rounded.Settings,
+                            label = settingsLabel,
+                        ),
+                    ),
+                    selectedIndex = activeTab,
+                    onSelect = { idx ->
+                        activeTab = idx
+                        if (idx == 1) {
+                            selecting = false
+                            selectedHashes = emptySet()
+                        }
                     },
-                    icon = Icons.Rounded.Settings,
-                    label = stringResource(R.string.nav_settings),
+                    backdrop = activeBackdrop,
                 )
+            } else {
+                FloatingNavigationBar {
+                    FloatingNavigationBarItem(
+                        selected = activeTab == 0,
+                        onClick = { activeTab = 0 },
+                        icon = Icons.AutoMirrored.Rounded.List,
+                        label = transfersLabel,
+                    )
+                    FloatingNavigationBarItem(
+                        selected = activeTab == 1,
+                        onClick = {
+                            activeTab = 1
+                            selecting = false
+                            selectedHashes = emptySet()
+                        },
+                        icon = Icons.Rounded.Settings,
+                        label = settingsLabel,
+                    )
+                }
             }
         },
-        // User-requested floating action button
+        // User-requested floating action button (glass or crisp Miuix)
         floatingActionButton = {
             if (activeTab == 0 && !selecting) {
-                FloatingActionButton(onClick = { showAdd = true }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.action_add),
-                        tint = MiuixTheme.colorScheme.onPrimary,
-                    )
-                }
-            }
-        },
-    ) { contentPadding ->
-        if (activeTab == 0) {
-            TasksListBody(
-                uiState = uiState,
-                viewModel = viewModel,
-                contentPadding = contentPadding,
-                selecting = selecting,
-                selectedHashes = selectedHashes,
-                onSelectToggle = { hash ->
-                    val next = if (hash in selectedHashes) selectedHashes - hash else selectedHashes + hash
-                    selectedHashes = next
-                    if (next.isEmpty()) selecting = false
-                },
-                onEnterSelect = { hash ->
-                    selecting = true
-                    selectedHashes = setOf(hash)
-                },
-                onOpenDetail = { detailTorrentHash = it.hash },
-                onNotice = ::toast,
-            )
-        } else {
-            SettingsTabContent(
-                uiState = uiState,
-                viewModel = viewModel,
-                contentPadding = contentPadding,
-                onNotice = ::toast,
-            )
-        }
-    }
-
-    AddTorrentDialog(
-        show = showAdd,
-        viewModel = viewModel,
-        onDismiss = { showAdd = false },
-        onAdded = {
-            showAdd = false
-            toast(context.getString(R.string.add_success))
-        },
-    )
-
-    TorrentDetailDialog(
-        torrent = detailTorrentHash?.let { uiState.torrents[it] },
-        viewModel = viewModel,
-        onDismiss = { detailTorrentHash = null },
-        onNotice = ::toast,
-    )
-
-    // Sort & filter dialog
-    WindowDialog(
-        show = showFilter,
-        title = stringResource(R.string.action_filter),
-        onDismissRequest = { showFilter = false },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(R.string.sort_label),
-                fontSize = 12.5.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            val sorts = listOf(
-                TorrentSort.ADDED to R.string.sort_added,
-                TorrentSort.NAME to R.string.sort_name,
-                TorrentSort.SIZE to R.string.sort_size,
-                TorrentSort.PROGRESS to R.string.sort_progress,
-                TorrentSort.SPEED to R.string.sort_speed,
-            )
-            sorts.forEach { (sortKey, resId) ->
-                Button(
-                    onClick = { viewModel.setSort(sortKey) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(resId),
-                        fontWeight = if (uiState.sort == sortKey) FontWeight.Bold else FontWeight.Normal,
-                    )
-                }
-            }
-            if (uiState.categories.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.category_label),
-                    fontSize = 12.5.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                Button(
-                    onClick = { viewModel.setCategoryFilter("") },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        stringResource(R.string.status_all),
-                        fontWeight = if (uiState.categoryFilter.isEmpty()) FontWeight.Bold else FontWeight.Normal,
-                    )
-                }
-                uiState.categories.forEach { cat ->
-                    Button(
-                        onClick = { viewModel.setCategoryFilter(cat) },
-                        modifier = Modifier.fillMaxWidth(),
+                if (activeBackdrop != null) {
+                    GlassFloatingActionButton(
+                        onClick = { showAdd = true },
+                        backdrop = activeBackdrop,
                     ) {
-                        Text(
-                            cat,
-                            fontWeight = if (uiState.categoryFilter == cat) FontWeight.Bold else FontWeight.Normal,
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.action_add),
+                            tint = MiuixTheme.colorScheme.onPrimary,
+                        )
+                    }
+                } else {
+                    FloatingActionButton(onClick = { showAdd = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.action_add),
+                            tint = MiuixTheme.colorScheme.onPrimary,
                         )
                     }
                 }
             }
+        },
+    ) { contentPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .orbitBackdrop(activeBackdrop),
+        ) {
+            if (activeTab == 0) {
+                TasksListBody(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    contentPadding = contentPadding,
+                    scrollBehavior = tasksScrollBehavior,
+                    selecting = selecting,
+                    selectedHashes = selectedHashes,
+                    onSelectToggle = { hash ->
+                        val next = if (hash in selectedHashes) selectedHashes - hash else selectedHashes + hash
+                        selectedHashes = next
+                        if (next.isEmpty()) selecting = false
+                    },
+                    onEnterSelect = { hash ->
+                        selecting = true
+                        selectedHashes = setOf(hash)
+                    },
+                    onOpenDetail = { detailTorrentHash = it.hash },
+                    onNotice = ::toast,
+                )
+            } else {
+                SettingsTabContent(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    contentPadding = contentPadding,
+                    scrollBehavior = settingsScrollBehavior,
+                    backdrop = activeBackdrop,
+                    onNotice = ::toast,
+                )
+            }
         }
-    }
 
-    // Global actions dialog (correctly passes emptyList() -> hashes=all)
-    WindowDialog(
-        show = showMore,
-        title = stringResource(R.string.action_more),
-        onDismissRequest = { showMore = false },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    showMore = false
-                    scope.launch {
-                        runCatching { viewModel.startTorrents(emptyList()) }
-                            .onFailure { toast(formatQbitError(context, it)) }
+        AddTorrentDialog(
+            show = showAdd,
+            viewModel = viewModel,
+            backdrop = activeBackdrop,
+            onDismiss = { showAdd = false },
+            onAdded = {
+                showAdd = false
+                toast(context.getString(R.string.add_success))
+            },
+        )
+
+        TorrentDetailDialog(
+            torrent = detailTorrentHash?.let { uiState.torrents[it] },
+            viewModel = viewModel,
+            backdrop = activeBackdrop,
+            onDismiss = { detailTorrentHash = null },
+            onNotice = ::toast,
+        )
+
+        // Sort & filter dialog
+        OrbitDialog(
+            show = showFilter,
+            title = stringResource(R.string.action_filter),
+            backdrop = activeBackdrop,
+            onDismissRequest = { showFilter = false },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.sort_label),
+                    fontSize = 12.5.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                val sorts = listOf(
+                    TorrentSort.ADDED to R.string.sort_added,
+                    TorrentSort.NAME to R.string.sort_name,
+                    TorrentSort.SIZE to R.string.sort_size,
+                    TorrentSort.PROGRESS to R.string.sort_progress,
+                    TorrentSort.SPEED to R.string.sort_speed,
+                )
+                sorts.forEach { (sortKey, resId) ->
+                    Button(
+                        onClick = { viewModel.setSort(sortKey) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(resId),
+                            fontWeight = if (uiState.sort == sortKey) FontWeight.Bold else FontWeight.Normal,
+                        )
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.action_resume_all))
-            }
-            Button(
-                onClick = {
-                    showMore = false
-                    scope.launch {
-                        runCatching { viewModel.stopTorrents(emptyList()) }
-                            .onFailure { toast(formatQbitError(context, it)) }
+                }
+                if (uiState.categories.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.category_label),
+                        fontSize = 12.5.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Button(
+                        onClick = { viewModel.setCategoryFilter("") },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(R.string.status_all),
+                            fontWeight = if (uiState.categoryFilter.isEmpty()) FontWeight.Bold else FontWeight.Normal,
+                        )
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.action_pause_all))
+                    uiState.categories.forEach { cat ->
+                        Button(
+                            onClick = { viewModel.setCategoryFilter(cat) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                cat,
+                                fontWeight = if (uiState.categoryFilter == cat) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
             }
-            Button(
-                onClick = {
-                    showMore = false
-                    viewModel.signOut(forgetCredentials = false)
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.action_sign_out), color = Color(0xFFDC2626))
+        }
+
+        // Global actions dialog (correctly passes emptyList() -> hashes=all)
+        OrbitDialog(
+            show = showMore,
+            title = stringResource(R.string.action_more),
+            backdrop = activeBackdrop,
+            onDismissRequest = { showMore = false },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        showMore = false
+                        scope.launch {
+                            runCatching { viewModel.startTorrents(emptyList()) }
+                                .onFailure { toast(formatQbitError(context, it)) }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.action_resume_all))
+                }
+                Button(
+                    onClick = {
+                        showMore = false
+                        scope.launch {
+                            runCatching { viewModel.stopTorrents(emptyList()) }
+                                .onFailure { toast(formatQbitError(context, it)) }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.action_pause_all))
+                }
+                Button(
+                    onClick = {
+                        showMore = false
+                        viewModel.signOut(forgetCredentials = false)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.action_sign_out), color = Color(0xFFDC2626))
+                }
             }
         }
     }
@@ -354,6 +430,7 @@ private fun TasksListBody(
     uiState: AppUiState,
     viewModel: AppViewModel,
     contentPadding: PaddingValues,
+    scrollBehavior: ScrollBehavior,
     selecting: Boolean,
     selectedHashes: Set<String>,
     onSelectToggle: (String) -> Unit,
@@ -381,7 +458,9 @@ private fun TasksListBody(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentPadding = PaddingValues(
             start = 14.dp,
             end = 14.dp,

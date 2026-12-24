@@ -34,6 +34,7 @@ import com.orbitdown.android.domain.Torrent
 import com.orbitdown.android.domain.TorrentFileDto
 import com.orbitdown.android.domain.TorrentFilters
 import com.orbitdown.android.domain.TrackerDto
+import com.orbitdown.android.ui.theme.OrbitDialog
 import com.orbitdown.android.ui.theme.formatQbitError
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -42,14 +43,15 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun TorrentDetailDialog(
     torrent: Torrent?,
     viewModel: AppViewModel,
+    backdrop: Backdrop?,
     onDismiss: () -> Unit,
     onNotice: (String) -> Unit,
 ) {
@@ -69,9 +71,10 @@ fun TorrentDetailDialog(
 
     val isPaused = TorrentFilters.statusKeyOf(torrent.state) == StatusKey.PAUSED
 
-    WindowDialog(
+    OrbitDialog(
         show = true,
         title = torrent.name,
+        backdrop = backdrop,
         onDismissRequest = onDismiss,
     ) {
         Column(

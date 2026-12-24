@@ -1,6 +1,7 @@
 package com.orbitdown.android.ui.login
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -28,15 +30,18 @@ import com.orbitdown.android.R
 import com.orbitdown.android.data.AppUiState
 import com.orbitdown.android.data.AppViewModel
 import com.orbitdown.android.domain.ConnectionValidator
+import com.orbitdown.android.ui.theme.OrbitTopBar
 import com.orbitdown.android.ui.theme.formatQbitError
+import com.orbitdown.android.ui.theme.orbitBackdrop
+import com.orbitdown.android.ui.theme.rememberOrbitBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -62,6 +67,8 @@ fun LoginScreen(
     var testedVersion by remember { mutableStateOf("") }
 
     val retainSaved = ConnectionValidator.canRetainPassword(uiState.profile, url, username)
+    val activeBackdrop = rememberOrbitBackdrop(enabled = uiState.glassEnabled)
+    val scrollBehavior = MiuixScrollBehavior()
 
     fun validate(): String? {
         if (!ConnectionValidator.isValidUrl(url)) return context.getString(R.string.err_invalid_url)
@@ -72,17 +79,31 @@ fun LoginScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = stringResource(R.string.login_title))
+            OrbitTopBar(
+                title = stringResource(R.string.login_title),
+                backdrop = activeBackdrop,
+                scrollBehavior = scrollBehavior,
+            )
         },
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .orbitBackdrop(activeBackdrop),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = padding.calculateTopPadding() + 12.dp,
+                        bottom = padding.calculateBottomPadding() + 24.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             Text(
                 text = stringResource(R.string.login_subtitle),
                 fontSize = 13.sp,
@@ -239,6 +260,7 @@ fun LoginScreen(
                         color = MiuixTheme.colorScheme.onPrimary,
                     )
                 }
+            }
             }
         }
     }

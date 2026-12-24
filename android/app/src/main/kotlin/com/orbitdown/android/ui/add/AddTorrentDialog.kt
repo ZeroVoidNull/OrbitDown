@@ -22,20 +22,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitdown.android.R
 import com.orbitdown.android.data.AppViewModel
+import com.orbitdown.android.ui.theme.OrbitDialog
 import com.orbitdown.android.ui.theme.formatQbitError
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun AddTorrentDialog(
     show: Boolean,
     viewModel: AppViewModel,
+    backdrop: Backdrop?,
     onDismiss: () -> Unit,
     onAdded: () -> Unit,
 ) {
@@ -63,9 +65,10 @@ fun AddTorrentDialog(
         error = ""
     }
 
-    WindowDialog(
+    OrbitDialog(
         show = show,
         title = stringResource(R.string.add_title),
+        backdrop = backdrop,
         onDismissRequest = { if (!submitting) onDismiss() },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
