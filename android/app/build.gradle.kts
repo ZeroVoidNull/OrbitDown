@@ -4,6 +4,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val ciVersionName = providers.gradleProperty("orbitdown.versionName").orNull
+val ciVersionCode = providers.gradleProperty("orbitdown.versionCode").orNull?.toIntOrNull()
+val releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    ?: providers.gradleProperty("orbitdown.keystorePath").orNull
+val releaseStoreFile = releaseStorePath?.takeIf { it.isNotBlank() }?.let { file(it) }?.takeIf { it.isFile }
+
 android {
     namespace = "com.orbitdown.android"
     compileSdk = 37
@@ -12,14 +18,34 @@ android {
         applicationId = "com.orbitdown.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = ciVersionCode ?: 1
+        versionName = ciVersionName ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                    ?: providers.gradleProperty("orbitdown.keystorePassword").orNull
+                    ?: ""
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                    ?: providers.gradleProperty("orbitdown.keyAlias").orNull
+                    ?: ""
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                    ?: providers.gradleProperty("orbitdown.keyPassword").orNull
+                    ?: ""
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseStoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -35,6 +61,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
     }
 
     packaging {

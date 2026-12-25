@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "description": "OrbitDown desktop client for qBittorrent",
+  "author": "ZeroVoidNull <zerovoidnull@users.noreply.github.com>",
+  "homepage": "https://github.com/ZeroVoidNull/OrbitDown",
   "license": "LicenseRef-MITNC-1.0",
   "main": "./out/main/index.js",
   "scripts": {

@@ -1,0 +1,272 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version override (e.g. 1.0.0); defaults to desktop/package.json"
+        required: false
+        type: string
+      create_release:
+        description: "Create or update a GitHub Release with built artifacts"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Resolve Build Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      should_release: ${{ steps.meta.outputs.should_release }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute version and release flags
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_CREATE_RELEASE: ${{ inputs.create_release }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+
+          with open("desktop/package.json", "r", encoding="utf-8") as f:
+              pkg_version = json.load(f)["version"].strip()
+
+          event_name = os.environ["EVENT_NAME"]
+          ref_name = os.environ["REF_NAME"]
+          input_version = os.environ.get("INPUT_VERSION", "").strip().lstrip("v")
+          input_create_release = os.environ.get("INPUT_CREATE_RELEASE", "false").lower() == "true"
+          run_number = int(os.environ.get("RUN_NUMBER", "1"))
+
+          if event_name == "push" and ref_name.startswith("v"):
+              version = ref_name[1:]
+              tag_name = ref_name
+              should_release = True
+          else:
+              version = input_version or pkg_version
+              tag_name = f"v{version}"
+              should_release = input_create_release
+
+          prerelease = "-" in version
+          m = re.match(r"^(\d+)\.(\d+)\.(\d+)", version)
+          if m:
+              major, minor, patch = map(int, m.groups())
+              version_code = max(1, major * 10000 + minor * 100 + patch)
+          else:
+              version_code = max(1, run_number)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version={version}\n")
+              out.write(f"tag_name={tag_name}\n")
+              out.write(f"prerelease={'true' if prerelease else 'false'}\n")
+              out.write(f"version_code={version_code}\n")
+              out.write(f"should_release={'true' if should_release else 'false'}\n")
+          PY
+
+  build-desktop:
+    name: Desktop (${{ matrix.platform }})
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            platform: mac
+            builder_args: --mac --arm64 --x64
+          - os: windows-latest
+            platform: win
+            builder_args: --win --x64
+          - os: ubuntu-latest
+            platform: linux
+            builder_args: --linux --x64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Stamp desktop version
+        working-directory: desktop
+        run: npm version "${{ needs.prepare.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      - name: Run desktop tests and production build
+        working-directory: desktop
+        run: |
+          npm test
+          npm run build
+
+      - name: Package desktop binaries
+        working-directory: desktop
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npx electron-builder ${{ matrix.builder_args }} --publish never
+
+      - name: Collect distributable artifacts
+        shell: bash
+        run: |
+          mkdir -p release-staging
+          shopt -s nullglob
+          for f in desktop/release/*.dmg desktop/release/*.zip desktop/release/*.exe desktop/release/*.AppImage desktop/release/*.deb; do
+            cp "$f" release-staging/
+          done
+          ls -la release-staging
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: release-staging/*
+          if-no-files-found: error
+
+  build-android:
+    name: Android (APK / AAB)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 37 platform and build-tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" || sdkmanager --install "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode optional Android release keystore
+        id: keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/orbitdown-release.keystore"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "path=${{ runner.temp }}/orbitdown-release.keystore" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Android unit tests
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Build Android packages
+        working-directory: android
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          VERSION="${{ needs.prepare.outputs.version }}"
+          VERSION_CODE="${{ needs.prepare.outputs.version_code }}"
+          mkdir -p ../release-staging
+          if [ "${{ steps.keystore.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease bundleRelease \
+              -Porbitdown.versionName="$VERSION" \
+              -Porbitdown.versionCode="$VERSION_CODE" \
+              --no-daemon --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk "../release-staging/OrbitDown-${VERSION}-android.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "../release-staging/OrbitDown-${VERSION}-android.aab"
+          else
+            ./gradlew assembleDebug assembleRelease \
+              -Porbitdown.versionName="$VERSION" \
+              -Porbitdown.versionCode="$VERSION_CODE" \
+              --no-daemon --stacktrace
+            cp app/build/outputs/apk/debug/app-debug.apk "../release-staging/OrbitDown-${VERSION}-android-debug.apk"
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "../release-staging/OrbitDown-${VERSION}-android-release-unsigned.apk"
+          fi
+          ls -la ../release-staging
+
+      - name: Remove temporary keystore
+        if: always()
+        shell: bash
+        run: rm -f "${{ runner.temp }}/orbitdown-release.keystore"
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-packages
+          path: release-staging/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs:
+      - prepare
+      - build-desktop
+      - build-android
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: dist
+        shell: bash
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag_name }}
+          name: OrbitDown ${{ needs.prepare.outputs.tag_name }}
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          files: dist/*
