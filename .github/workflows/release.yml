@@ -216,6 +216,7 @@ jobs:
               -Porbitdown.versionName="$VERSION" \
               -Porbitdown.versionCode="$VERSION_CODE" \
               --no-daemon --stacktrace
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
             cp app/build/outputs/apk/release/app-release.apk "../release-staging/OrbitDown-${VERSION}-android.apk"
             cp app/build/outputs/bundle/release/app-release.aab "../release-staging/OrbitDown-${VERSION}-android.aab"
           else

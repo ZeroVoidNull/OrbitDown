@@ -1,4 +1,4 @@
-.PHONY: install-desktop dev-desktop dev-web test-desktop build-desktop check-desktop dist-desktop check-android
+.PHONY: install-desktop dev-desktop dev-web test-desktop build-desktop check-desktop dist-desktop check-android dist-android
 
 install-desktop:
 	npm --prefix desktop install
@@ -22,3 +22,6 @@ dist-desktop:
 
 check-android:
 	cd android && ./gradlew testDebugUnitTest assembleDebug
+
+dist-android:
+	cd android && ./gradlew testDebugUnitTest assembleRelease bundleRelease

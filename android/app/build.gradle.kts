@@ -1,14 +1,27 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun signingProp(envKey: String, propKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: providers.gradleProperty(propKey).orNull?.takeIf { it.isNotBlank() }
+        ?: localProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+
 val ciVersionName = providers.gradleProperty("orbitdown.versionName").orNull
 val ciVersionCode = providers.gradleProperty("orbitdown.versionCode").orNull?.toIntOrNull()
-val releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-    ?: providers.gradleProperty("orbitdown.keystorePath").orNull
-val releaseStoreFile = releaseStorePath?.takeIf { it.isNotBlank() }?.let { file(it) }?.takeIf { it.isFile }
+val releaseStorePath = signingProp("ANDROID_KEYSTORE_PATH", "orbitdown.keystorePath")
+val releaseStoreFile = releaseStorePath?.let { file(it) }?.takeIf { it.isFile }
 
 android {
     namespace = "com.orbitdown.android"
@@ -27,15 +40,9 @@ android {
         if (releaseStoreFile != null) {
             create("release") {
                 storeFile = releaseStoreFile
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                    ?: providers.gradleProperty("orbitdown.keystorePassword").orNull
-                    ?: ""
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                    ?: providers.gradleProperty("orbitdown.keyAlias").orNull
-                    ?: ""
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-                    ?: providers.gradleProperty("orbitdown.keyPassword").orNull
-                    ?: ""
+                storePassword = signingProp("ANDROID_KEYSTORE_PASSWORD", "orbitdown.keystorePassword") ?: ""
+                keyAlias = signingProp("ANDROID_KEY_ALIAS", "orbitdown.keyAlias") ?: ""
+                keyPassword = signingProp("ANDROID_KEY_PASSWORD", "orbitdown.keyPassword") ?: ""
             }
         }
     }
