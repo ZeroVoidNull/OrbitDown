@@ -31,8 +31,8 @@ android {
         applicationId = "com.orbitdown.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = ciVersionCode ?: 1
-        versionName = ciVersionName ?: "1.0.0"
+        versionCode = ciVersionCode ?: 10100
+        versionName = ciVersionName ?: "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -49,7 +49,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (releaseStoreFile != null) {
                 signingConfig = signingConfigs.getByName("release")
             }

@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowDownCircle,
   ArrowUpCircle,
+  Check,
   CheckCircle2,
   ChevronDown,
   Folder,
@@ -11,6 +12,7 @@ import {
   Hash,
   Layers,
   PauseCircle,
+  Plus,
   Search,
   Settings,
   Wrench,
@@ -23,10 +25,18 @@ import type { StatusKey } from "@/lib/types";
 import { useSessionStore } from "@/store/useSessionStore";
 import { useTorrentsStore } from "@/store/useTorrentsStore";
 import { useUiStore, type WorkspacePage } from "@/store/useUiStore";
+import { translateError } from "@/i18n";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/overlays";
 
 export function Sidebar() {
   const { t } = useTranslation();
-  const { profile, capabilities } = useSessionStore();
+  const { profile, profiles, capabilities, switchProfile } = useSessionStore();
   const {
     torrents,
     categories,
@@ -36,8 +46,11 @@ export function Sidebar() {
     setStatusFilter,
     setCategoryFilter,
     setTagFilter,
+    resetData,
+    syncNow,
   } = useTorrentsStore();
-  const { page, setPage, sidebarOpen, setShowConnectionDialog } = useUiStore();
+  const { page, setPage, sidebarOpen, setShowConnectionDialog, notify } = useUiStore();
+  const [switching, setSwitching] = React.useState(false);
 
   if (!sidebarOpen) return null;
 
@@ -69,37 +82,77 @@ export function Sidebar() {
 
   return (
     <aside className="flex w-[216px] shrink-0 flex-col border-r border-border bg-sidebar p-2">
-      {/* Instance selector */}
-      <button
-        type="button"
-        onClick={() => setShowConnectionDialog(true)}
-        className="mb-2 flex w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 py-2 text-left transition-colors hover:border-border-strong cursor-pointer"
-      >
-        <span
-          className={cn(
-            "h-2 w-2 shrink-0 rounded-full",
-            syncError ? "bg-tone-red" : "bg-tone-green",
-          )}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate text-[12px] font-semibold text-foreground">
-              {profile?.url ? displayHostLabel(profile.url) : "qBittorrent"}
-            </span>
-            {isDemoMode && (
-              <span className="rounded bg-muted px-1 py-0.5 text-[10px] font-medium text-muted-foreground">
-                {t("app.demoBadge")}
-              </span>
-            )}
-          </div>
-          <div className="truncate text-[11px] text-subtle-foreground">
-            {capabilities?.version
-              ? t("app.version", { version: capabilities.version })
-              : t("app.lanDirect")}
-          </div>
-        </div>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
-      </button>
+      {/* Multi-server instance switcher */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            disabled={switching}
+            className="mb-2 flex w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 py-2 text-left transition-colors hover:border-border-strong cursor-pointer"
+          >
+            <span
+              className={cn(
+                "h-2 w-2 shrink-0 rounded-full",
+                syncError ? "bg-tone-red" : "bg-tone-green",
+              )}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-[12px] font-semibold text-foreground">
+                  {profile?.name || (profile?.url ? displayHostLabel(profile.url) : "qBittorrent")}
+                </span>
+                {isDemoMode && (
+                  <span className="rounded bg-muted px-1 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    {t("app.demoBadge")}
+                  </span>
+                )}
+              </div>
+              <div className="truncate text-[11px] text-subtle-foreground">
+                {capabilities?.version
+                  ? t("app.version", { version: capabilities.version })
+                  : t("app.lanDirect")}
+              </div>
+            </div>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-[210px]">
+          {profiles.map((srv) => {
+            const isCurrent = srv.id === profile?.id;
+            return (
+              <DropdownMenuItem
+                key={srv.id || `${srv.url}::${srv.username}`}
+                onSelect={() => {
+                  if (isCurrent || !srv.id) return;
+                  setSwitching(true);
+                  void switchProfile(srv.id)
+                    .then(() => {
+                      resetData();
+                      return syncNow();
+                    })
+                    .catch((err) => notify(translateError(err), "error"))
+                    .finally(() => setSwitching(false));
+                }}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[12px] font-medium">
+                    {srv.name || displayHostLabel(srv.url)}
+                  </div>
+                  <div className="truncate font-mono text-[10.5px] text-subtle-foreground">
+                    {displayHostLabel(srv.url)}
+                  </div>
+                </div>
+                {isCurrent && <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />}
+              </DropdownMenuItem>
+            );
+          })}
+          {profiles.length > 0 && <DropdownMenuSeparator />}
+          <DropdownMenuItem onSelect={() => setShowConnectionDialog(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            <span>{t("connection.manageServers")}</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {/* Scrollable filters */}
       <div className="flex-1 overflow-y-auto pr-0.5">

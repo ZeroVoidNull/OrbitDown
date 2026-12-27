@@ -1,12 +1,20 @@
 import { create } from "zustand";
 import type { Filters, MainData, ServerState, SortColumn, StatusKey, Torrent } from "@/lib/types";
-import { mergeMainData, tagsOf } from "@/lib/torrents";
+import { detectCompletedTorrents, mergeMainData, tagsOf } from "@/lib/torrents";
 import { qbitApi } from "@/lib/qbit";
 import { translateError } from "@/i18n";
+
+export interface SpeedSample {
+  dl: number;
+  up: number;
+}
+
+const MAX_SPEED_SAMPLES = 60;
 
 interface TorrentsState {
   torrents: Record<string, Torrent>;
   serverState: Partial<ServerState>;
+  speedHistory: SpeedSample[];
   categories: string[];
   tags: string[];
   defaultSavePath: string;
@@ -20,7 +28,7 @@ interface TorrentsState {
   multiSelect: boolean;
   selectedHashes: string[];
 
-  syncNow: () => Promise<void>;
+  syncNow: (onCompleted?: (completed: Torrent[]) => void) => Promise<void>;
   resetData: () => void;
   setSearch: (search: string) => void;
   setStatusFilter: (status: StatusKey) => void;
@@ -49,6 +57,7 @@ let inFlight: Promise<void> | null = null;
 export const useTorrentsStore = create<TorrentsState>((set, get) => ({
   torrents: Object.create(null),
   serverState: {},
+  speedHistory: [],
   categories: [],
   tags: [],
   defaultSavePath: "",
@@ -66,6 +75,7 @@ export const useTorrentsStore = create<TorrentsState>((set, get) => ({
     set({
       torrents: Object.create(null),
       serverState: {},
+      speedHistory: [],
       categories: [],
       tags: [],
       loading: true,
@@ -80,7 +90,7 @@ export const useTorrentsStore = create<TorrentsState>((set, get) => ({
     });
   },
 
-  syncNow: async () => {
+  syncNow: async (onCompleted) => {
     if (inFlight) return inFlight;
     const task = (async () => {
       set({ refreshing: true });
@@ -90,6 +100,23 @@ export const useTorrentsStore = create<TorrentsState>((set, get) => ({
         const prev = get();
         const nextTorrents = mergeMainData(prev.torrents, update);
         const list = Object.values(nextTorrents);
+        const completed = detectCompletedTorrents(
+          prev.torrents,
+          nextTorrents,
+          Boolean(update.full_update || rid === 0),
+        );
+
+        const nextServerState: Partial<ServerState> = {
+          ...(update.full_update ? {} : prev.serverState),
+          ...update.server_state,
+        };
+        const nextHistory = [
+          ...prev.speedHistory,
+          {
+            dl: Math.max(0, Number(nextServerState.dl_info_speed || 0)),
+            up: Math.max(0, Number(nextServerState.up_info_speed || 0)),
+          },
+        ].slice(-MAX_SPEED_SAMPLES);
 
         const baseCategories = update.full_update ? [] : prev.categories;
         const nextCategories = [
@@ -118,10 +145,8 @@ export const useTorrentsStore = create<TorrentsState>((set, get) => ({
         set({
           torrents: nextTorrents,
           rid: update.rid,
-          serverState: {
-            ...(update.full_update ? {} : prev.serverState),
-            ...update.server_state,
-          },
+          serverState: nextServerState,
+          speedHistory: nextHistory,
           categories: nextCategories,
           tags: nextTags,
           selectedHashes: nextSelected,
@@ -131,6 +156,10 @@ export const useTorrentsStore = create<TorrentsState>((set, get) => ({
           syncError: "",
           failures: 0,
         });
+
+        if (completed.length > 0 && onCompleted) {
+          onCompleted(completed);
+        }
       } catch (err) {
         set((s) => ({
           loading: false,

@@ -169,4 +169,21 @@ class QbitClientAndDomainTest {
         assertTrue(metaSnap!!.indeterminate)
         assertEquals("Meta", metaSnap.shortCriticalText)
     }
+
+    @Test
+    fun filtersTorrentsByTag() {
+        val items = listOf(
+            Torrent(hash = "t1", name = "A", tags = "linux, iso", state = "downloading"),
+            Torrent(hash = "t2", name = "B", tags = "media", state = "uploading"),
+        )
+        val filtered = TorrentFilters.filterAndSort(
+            items = items,
+            query = "",
+            status = StatusKey.ALL,
+            category = "",
+            sort = TorrentSort.NAME,
+            tag = "iso",
+        )
+        assertEquals(listOf("t1"), filtered.map { it.hash })
+    }
 }

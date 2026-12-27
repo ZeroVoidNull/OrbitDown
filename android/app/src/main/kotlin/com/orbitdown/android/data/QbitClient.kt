@@ -7,6 +7,7 @@ import com.orbitdown.android.domain.QbitErrorCode
 import com.orbitdown.android.domain.QbitException
 import com.orbitdown.android.domain.TorrentFileDto
 import com.orbitdown.android.domain.TrackerDto
+import com.orbitdown.android.domain.UpdateCheckInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -14,6 +15,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -313,6 +316,55 @@ class QbitClient(
         postForm("/api/v2/torrents/reannounce", mapOf("hashes" to hashes.joinToString("|")))
     }
 
+    suspend fun setForceStart(hashes: List<String>, enabled: Boolean) {
+        postForm(
+            "/api/v2/torrents/setForceStart",
+            mapOf("hashes" to hashes.joinToString("|"), "value" to enabled.toString()),
+        )
+    }
+
+    suspend fun setCategory(hashes: List<String>, category: String) {
+        postForm(
+            "/api/v2/torrents/setCategory",
+            mapOf("hashes" to hashes.joinToString("|"), "category" to category),
+        )
+    }
+
+    suspend fun addTags(hashes: List<String>, tags: String) {
+        postForm(
+            "/api/v2/torrents/addTags",
+            mapOf("hashes" to hashes.joinToString("|"), "tags" to tags),
+        )
+    }
+
+    suspend fun removeTags(hashes: List<String>, tags: String) {
+        postForm(
+            "/api/v2/torrents/removeTags",
+            mapOf("hashes" to hashes.joinToString("|"), "tags" to tags),
+        )
+    }
+
+    suspend fun setLocation(hashes: List<String>, location: String) {
+        postForm(
+            "/api/v2/torrents/setLocation",
+            mapOf("hashes" to hashes.joinToString("|"), "location" to location),
+        )
+    }
+
+    suspend fun setDownloadLimit(hashes: List<String>, bytesPerSec: Long) {
+        postForm(
+            "/api/v2/torrents/setDownloadLimit",
+            mapOf("hashes" to hashes.joinToString("|"), "limit" to bytesPerSec.coerceAtLeast(0L).toString()),
+        )
+    }
+
+    suspend fun setUploadLimit(hashes: List<String>, bytesPerSec: Long) {
+        postForm(
+            "/api/v2/torrents/setUploadLimit",
+            mapOf("hashes" to hashes.joinToString("|"), "limit" to bytesPerSec.coerceAtLeast(0L).toString()),
+        )
+    }
+
     suspend fun toggleAltSpeedLimits() {
         postForm("/api/v2/transfer/toggleSpeedLimitsMode")
     }
@@ -322,13 +374,21 @@ class QbitClient(
         files: List<Pair<String, ByteArray>> = emptyList(),
         paused: Boolean = false,
         category: String = "",
+        savePath: String = "",
+        tags: String = "",
+        sequential: Boolean = false,
+        firstLast: Boolean = false,
     ) {
         val pauseKey = if (capabilities.major == 4) "paused" else "stopped"
         if (files.isEmpty()) {
             val fields = LinkedHashMap<String, String>()
             fields["urls"] = urls.trim()
             if (category.isNotEmpty()) fields["category"] = category
+            if (savePath.isNotBlank()) fields["savepath"] = savePath.trim()
+            if (tags.isNotBlank()) fields["tags"] = tags.trim()
             if (paused) fields[pauseKey] = "true"
+            if (sequential) fields["sequentialDownload"] = "true"
+            if (firstLast) fields["firstLastPiecePrio"] = "true"
             val result = postForm("/api/v2/torrents/add", fields)
             if (result.trim() == "Fails.") throw QbitException(QbitErrorCode.ADD_FAILED, 400)
             return
@@ -338,7 +398,11 @@ class QbitClient(
             val multi = MultipartBody.Builder().setType(MultipartBody.FORM)
             if (urls.isNotBlank()) multi.addFormDataPart("urls", urls.trim())
             if (category.isNotEmpty()) multi.addFormDataPart("category", category)
+            if (savePath.isNotBlank()) multi.addFormDataPart("savepath", savePath.trim())
+            if (tags.isNotBlank()) multi.addFormDataPart("tags", tags.trim())
             if (paused) multi.addFormDataPart(pauseKey, "true")
+            if (sequential) multi.addFormDataPart("sequentialDownload", "true")
+            if (firstLast) multi.addFormDataPart("firstLastPiecePrio", "true")
             val torrentMime = "application/x-bittorrent".toMediaType()
             for ((name, bytes) in files) {
                 multi.addFormDataPart("torrents", name, bytes.toRequestBody(torrentMime))
@@ -352,6 +416,63 @@ class QbitClient(
         if (code !in 200..299 || body.trim() == "Fails.") {
             throw QbitException(QbitErrorCode.ADD_FAILED, code)
         }
+    }
+
+    suspend fun checkLatestRelease(currentVersion: String): UpdateCheckInfo = withContext(Dispatchers.IO) {
+        val fallbackUrl = "https://github.com/ZeroVoidNull/OrbitDown/releases"
+        try {
+            val http = OkHttpClient.Builder()
+                .connectTimeout(8, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                .build()
+            val req = Request.Builder()
+                .url("https://api.github.com/repos/ZeroVoidNull/OrbitDown/releases/latest")
+                .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", "OrbitDown-Android/$currentVersion")
+                .get()
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    return@withContext UpdateCheckInfo(
+                        currentVersion = currentVersion,
+                        latestVersion = currentVersion,
+                        hasUpdate = false,
+                        releaseUrl = fallbackUrl,
+                        error = "HTTP ${resp.code}",
+                    )
+                }
+                val body = resp.body?.string().orEmpty()
+                val obj = json.decodeFromString<JsonObject>(body)
+                val latest = ((obj["tag_name"] as? JsonPrimitive)?.contentOrNull ?: currentVersion)
+                    .removePrefix("v")
+                    .removePrefix("V")
+                val htmlUrl = (obj["html_url"] as? JsonPrimitive)?.contentOrNull ?: fallbackUrl
+                UpdateCheckInfo(
+                    currentVersion = currentVersion,
+                    latestVersion = latest,
+                    hasUpdate = compareSemver(latest, currentVersion) > 0,
+                    releaseUrl = htmlUrl,
+                )
+            }
+        } catch (e: Exception) {
+            UpdateCheckInfo(
+                currentVersion = currentVersion,
+                latestVersion = currentVersion,
+                hasUpdate = false,
+                releaseUrl = fallbackUrl,
+                error = e.message ?: "Error",
+            )
+        }
+    }
+
+    private fun compareSemver(a: String, b: String): Int {
+        val pa = a.removePrefix("v").substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+        val pb = b.removePrefix("v").substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+        for (i in 0..2) {
+            val diff = pa.getOrElse(i) { 0 } - pb.getOrElse(i) { 0 }
+            if (diff != 0) return diff
+        }
+        return 0
     }
 
     suspend fun files(hash: String): List<TorrentFileDto> =

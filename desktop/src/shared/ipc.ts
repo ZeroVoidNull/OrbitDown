@@ -17,6 +17,8 @@ export type QbitErrorCode =
   | "ERR_UNKNOWN";
 
 export interface ConnectionProfile {
+  id?: string;
+  name?: string;
   configured: boolean;
   url: string;
   username: string;
@@ -25,13 +27,43 @@ export interface ConnectionProfile {
   allowInvalidCerts: boolean;
 }
 
+export interface ConnectionStoreSnapshot {
+  activeId: string;
+  profiles: ConnectionProfile[];
+}
+
 export interface SaveConnectionInput {
+  id?: string;
+  name?: string;
   url: string;
   username: string;
   password?: string;
   bypassProxy: boolean;
   allowInvalidCerts: boolean;
 }
+
+export interface DesktopPrefs {
+  minimizeToTray: boolean;
+  notifyOnComplete: boolean;
+}
+
+export interface IncomingIntakePayload {
+  urls?: string[];
+  files?: Array<{
+    name: string;
+    bytes: Uint8Array;
+  }>;
+}
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseUrl: string;
+  error?: string;
+}
+
+export type TrayCommandAction = "resumeAll" | "pauseAll" | "addTorrent";
 
 export interface QbitIpcRequest {
   baseUrl: string;
@@ -94,6 +126,9 @@ export interface OrbitDownBridge {
   platform: NodeJS.Platform;
   connection: {
     read: () => Promise<ConnectionProfile>;
+    list: () => Promise<ConnectionStoreSnapshot>;
+    setActive: (id: string) => Promise<ConnectionStoreSnapshot>;
+    remove: (id: string) => Promise<ConnectionStoreSnapshot>;
     readPassword: (url: string, username: string) => Promise<string>;
     save: (input: SaveConnectionInput) => Promise<ConnectionProfile>;
     clear: (url: string, username: string) => Promise<void>;
@@ -107,6 +142,16 @@ export interface OrbitDownBridge {
     setMode: (mode: ThemeMode) => Promise<boolean>;
     getSystemDark: () => Promise<boolean>;
     onSystemDarkChanged: (cb: (isDark: boolean) => void) => () => void;
+  };
+  desktop: {
+    getPrefs: () => Promise<DesktopPrefs>;
+    setPrefs: (patch: Partial<DesktopPrefs>) => Promise<DesktopPrefs>;
+    notify: (title: string, body: string) => Promise<void>;
+    updateTrayTooltip: (tooltip: string) => Promise<void>;
+    checkUpdate: () => Promise<UpdateCheckResult>;
+    consumePendingIntake: () => Promise<IncomingIntakePayload | null>;
+    onTrayAction: (cb: (action: TrayCommandAction) => void) => () => void;
+    onIncomingIntake: (cb: (payload: IncomingIntakePayload) => void) => () => void;
   };
   shell: {
     openExternal: (url: string) => Promise<void>;

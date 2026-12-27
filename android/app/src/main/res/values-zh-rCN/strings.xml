@@ -8,6 +8,7 @@
     <string name="login_title">连接 qBittorrent</string>
     <string name="login_subtitle">支持局域网明文 HTTP 与 HTTPS · 兼容 4.x / 5.x</string>
     <string name="login_server_url">服务器地址</string>
+    <string name="login_server_name">备注别名（可选）</string>
     <string name="login_server_hint">http://192.168.1.10:8080</string>
     <string name="login_username">用户名</string>
     <string name="login_password">密码</string>
@@ -53,6 +54,20 @@
     <string name="action_pause_all">全部暂停</string>
     <string name="action_recheck">重新校验</string>
     <string name="action_reannounce">重新汇报</string>
+    <string name="action_force_start">强制启动</string>
+    <string name="action_copy_magnet">复制磁力链</string>
+    <string name="action_magnet_copied">已复制磁力链接</string>
+    <string name="action_set_category">设置分类</string>
+    <string name="action_edit_tags">编辑标签</string>
+    <string name="action_set_location">移动位置</string>
+    <string name="action_speed_limit">限速设置</string>
+    <string name="action_dl_limit_kib">下载限速（KiB/s，0 为不限）</string>
+    <string name="action_up_limit_kib">上传限速（KiB/s，0 为不限）</string>
+    <string name="action_tags_hint">多个标签用英文逗号分隔</string>
+    <string name="action_add_tags">添加标签</string>
+    <string name="action_remove_tags">移除标签</string>
+    <string name="action_manage_servers">新增服务器</string>
+    <string name="action_remove_server">移除</string>
     <string name="action_delete">删除</string>
     <string name="action_delete_files">同时删除磁盘文件</string>
     <string name="action_cancel">取消</string>
@@ -71,13 +86,18 @@
     <string name="sort_progress">进度</string>
     <string name="sort_speed">下载速度</string>
     <string name="category_label">分类</string>
+    <string name="tag_label">标签</string>
     <string name="uncategorized">未分类</string>
 
     <string name="add_title">添加下载</string>
     <string name="add_links_hint">磁力或 HTTP(S) 链接（每行一个）</string>
     <string name="add_pick_files">选择 .torrent 文件</string>
     <string name="add_files_selected">已选 %1$d 个 .torrent 文件</string>
+    <string name="add_save_path">保存路径（可选）</string>
+    <string name="add_tags">标签（逗号分隔）</string>
     <string name="add_paused">添加后暂停</string>
+    <string name="add_sequential">顺序下载</string>
+    <string name="add_first_last">优先首尾分块</string>
     <string name="add_success">任务已添加</string>
 
     <string name="detail_overview">概览</string>
@@ -115,8 +135,17 @@
     <string name="settings_live_updates_summary">以 Android 实时更新样式展示下载进度与速率</string>
     <string name="settings_live_updates_legacy_summary">以常驻进度通知展示下载状态（完整实时更新需 Android 16+）</string>
     <string name="settings_live_updates_permission">实时更新系统权限</string>
+    <string name="settings_live_updates_bg">后台实时刷新保活</string>
+    <string name="settings_live_updates_bg_summary">仅在存在活跃下载时启用轻量前台服务刷新进度，空闲自动停止</string>
     <string name="settings_live_updates_status_ready">已授权</string>
     <string name="settings_live_updates_status_needed">前往系统设置开启</string>
+    <string name="settings_updates">版本与更新</string>
+    <string name="settings_check_update">检查更新</string>
+    <string name="settings_checking_update">正在检查…</string>
+    <string name="settings_version_current">当前版本 v%1$s</string>
+    <string name="settings_up_to_date">已是最新版本（v%1$s）</string>
+    <string name="settings_update_available">发现新版本 v%1$s · 点击前往下载</string>
+    <string name="settings_update_failed">检查更新失败</string>
     <string name="live_update_channel_name">实时下载进度</string>
     <string name="live_update_channel_desc">实时展示进行中的下载进度与传输速率</string>
     <string name="live_update_multi_title">正在下载 %1$d 个任务</string>

@@ -1,16 +1,21 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Copy, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
+import { Check, Copy, Pause, Play, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatDate, formatDuration, formatPercent, formatSpeed } from "@/lib/format";
 import { qbitApi } from "@/lib/qbit";
 import { statusOf } from "@/lib/torrents";
-import type { Torrent, TorrentFile, TorrentProperties, Tracker } from "@/lib/types";
+import type { Torrent, TorrentFile, TorrentPeer, TorrentProperties, Tracker } from "@/lib/types";
 import { useUiStore } from "@/store/useUiStore";
 import { translateError } from "@/i18n";
 import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/overlays";
 import type { RowContextAction } from "./TorrentTable";
+
+interface PeersSyncResponse {
+  peers?: Record<string, TorrentPeer>;
+}
 
 export function InspectorPanel({
   torrent,
@@ -21,41 +26,62 @@ export function InspectorPanel({
 }) {
   const { t, i18n } = useTranslation();
   const { inspectorOpen, notify } = useUiStore();
-  const [tab, setTab] = React.useState<"overview" | "files" | "trackers">("overview");
+  const [tab, setTab] = React.useState<"overview" | "files" | "trackers" | "peers">("overview");
   const [propsData, setPropsData] = React.useState<TorrentProperties | null>(null);
   const [files, setFiles] = React.useState<TorrentFile[]>([]);
   const [trackers, setTrackers] = React.useState<Tracker[]>([]);
+  const [peers, setPeers] = React.useState<TorrentPeer[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const [newTrackerUrl, setNewTrackerUrl] = React.useState("");
+  const [trackerBusy, setTrackerBusy] = React.useState(false);
 
   const hash = torrent?.hash || "";
 
-  React.useEffect(() => {
-    if (!inspectorOpen || !hash) return;
-    let cancelled = false;
-    setLoading(true);
-    const encoded = encodeURIComponent(hash);
-    Promise.all([
-      qbitApi.get<TorrentProperties>(`/api/v2/torrents/properties?hash=${encoded}`),
-      qbitApi.get<TorrentFile[]>(`/api/v2/torrents/files?hash=${encoded}`),
-      qbitApi.get<Tracker[]>(`/api/v2/torrents/trackers?hash=${encoded}`),
-    ])
-      .then(([p, f, tr]) => {
-        if (cancelled) return;
+  const fetchInspectorData = React.useCallback(
+    async (targetHash: string, showSpinner: boolean) => {
+      if (showSpinner) setLoading(true);
+      const encoded = encodeURIComponent(targetHash);
+      try {
+        const [p, f, tr, peersRes] = await Promise.all([
+          qbitApi.get<TorrentProperties>(`/api/v2/torrents/properties?hash=${encoded}`),
+          qbitApi.get<TorrentFile[]>(`/api/v2/torrents/files?hash=${encoded}`),
+          qbitApi.get<Tracker[]>(`/api/v2/torrents/trackers?hash=${encoded}`),
+          qbitApi
+            .get<PeersSyncResponse>(`/api/v2/sync/torrentPeers?hash=${encoded}&rid=0`)
+            .catch(() => ({ peers: {} })),
+        ]);
         setPropsData(p);
         setFiles(Array.isArray(f) ? f : []);
         setTrackers(Array.isArray(tr) ? tr : []);
-      })
-      .catch(() => {
+        const peerList = Object.values<TorrentPeer>(peersRes?.peers || {}).sort(
+          (a, b) => (b.dl_speed + b.up_speed) - (a.dl_speed + a.up_speed),
+        );
+        setPeers(peerList);
+      } catch {
         // Keep inspector non-blocking on transient sync errors
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      } finally {
+        if (showSpinner) setLoading(false);
+      }
+    },
+    [],
+  );
+
+  // Initial fetch + live 2.5s auto-refresh while Inspector is open
+  React.useEffect(() => {
+    if (!inspectorOpen || !hash) return;
+    let disposed = false;
+    void fetchInspectorData(hash, true);
+    const timer = setInterval(() => {
+      if (!disposed && !document.hidden) {
+        void fetchInspectorData(hash, false);
+      }
+    }, 2500);
     return () => {
-      cancelled = true;
+      disposed = true;
+      clearInterval(timer);
     };
-  }, [hash, inspectorOpen]);
+  }, [hash, inspectorOpen, fetchInspectorData]);
 
   if (!inspectorOpen) return null;
 
@@ -107,6 +133,37 @@ export function InspectorPanel({
       setTimeout(() => setCopied(false), 1800);
     } catch {
       notify(t("errors.ERR_UNKNOWN"), "error");
+    }
+  }
+
+  async function handleAddTracker(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = newTrackerUrl.trim();
+    if (!cleaned || trackerBusy) return;
+    setTrackerBusy(true);
+    try {
+      await qbitApi.addTrackers(torrent!.hash, [cleaned]);
+      setNewTrackerUrl("");
+      notify(t("inspector.trackerAdded"));
+      await fetchInspectorData(torrent!.hash, false);
+    } catch (err) {
+      notify(translateError(err), "error");
+    } finally {
+      setTrackerBusy(false);
+    }
+  }
+
+  async function handleRemoveTracker(url: string) {
+    if (trackerBusy) return;
+    setTrackerBusy(true);
+    try {
+      await qbitApi.removeTrackers(torrent!.hash, [url]);
+      notify(t("inspector.trackerRemoved"));
+      await fetchInspectorData(torrent!.hash, false);
+    } catch (err) {
+      notify(translateError(err), "error");
+    } finally {
+      setTrackerBusy(false);
     }
   }
 
@@ -165,12 +222,13 @@ export function InspectorPanel({
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-border bg-toolbar px-2.5">
+      <div className="flex border-b border-border bg-toolbar px-2">
         {(
           [
             ["overview", t("inspector.overview")],
             ["files", `${t("inspector.files")} (${files.length})`],
             ["trackers", `${t("inspector.trackers")} (${trackers.length})`],
+            ["peers", `${t("inspector.peersTab")} (${peers.length})`],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -178,7 +236,7 @@ export function InspectorPanel({
             type="button"
             onClick={() => setTab(key)}
             className={cn(
-              "-mb-px h-8 border-b-2 px-2.5 text-[12px] transition-colors cursor-pointer",
+              "-mb-px h-8 border-b-2 px-2 text-[11.5px] transition-colors cursor-pointer whitespace-nowrap",
               tab === key
                 ? "border-foreground font-medium text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
@@ -301,41 +359,114 @@ export function InspectorPanel({
               ))}
             </div>
           )
-        ) : trackers.length === 0 ? (
+        ) : tab === "trackers" ? (
+          <div className="space-y-3">
+            <form onSubmit={(e) => void handleAddTracker(e)} className="flex items-center gap-1.5">
+              <Input
+                value={newTrackerUrl}
+                onChange={(e) => setNewTrackerUrl(e.target.value)}
+                placeholder={t("inspector.addTrackerPlaceholder")}
+                className="h-7 flex-1 font-mono text-[11px]"
+                disabled={trackerBusy}
+              />
+              <Button
+                type="submit"
+                variant="outline"
+                size="xs"
+                disabled={trackerBusy || !newTrackerUrl.trim()}
+              >
+                <Plus className="h-3 w-3" />
+                {t("inspector.addTracker")}
+              </Button>
+            </form>
+
+            {trackers.length === 0 ? (
+              <div className="py-6 text-center text-[12px] text-subtle-foreground">
+                {t("inspector.noTrackers")}
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {trackers.map((tr) => {
+                  const removable = /^https?:|^udp:/i.test(tr.url);
+                  return (
+                    <div key={tr.url} className="py-2.5 text-[12px]">
+                      <div className="flex items-start gap-1.5">
+                        <div
+                          data-selectable="true"
+                          className="min-w-0 flex-1 break-all font-mono text-[11px] text-foreground"
+                        >
+                          {tr.url}
+                        </div>
+                        {removable && (
+                          <button
+                            type="button"
+                            disabled={trackerBusy}
+                            title={t("common.remove")}
+                            onClick={() => void handleRemoveTracker(tr.url)}
+                            className="shrink-0 rounded p-0.5 text-subtle-foreground hover:text-destructive cursor-pointer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span
+                          className={cn(
+                            tr.status === 2
+                              ? "text-tone-green"
+                              : tr.status === 4
+                                ? "text-tone-red"
+                                : "text-subtle-foreground",
+                          )}
+                        >
+                          {tr.status === 2
+                            ? t("inspector.trackerWorking")
+                            : tr.status === 4
+                              ? t("inspector.trackerError")
+                              : t("inspector.trackerWaiting")}
+                        </span>
+                        <span className="tabular">
+                          {t("inspector.peersCount", { count: Math.max(0, tr.num_peers || 0) })}
+                        </span>
+                      </div>
+                      {tr.msg && (
+                        <div className="mt-1 text-[11px] text-subtle-foreground">{tr.msg}</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : peers.length === 0 ? (
           <div className="py-8 text-center text-[12px] text-subtle-foreground">
-            {t("inspector.noTrackers")}
+            {t("inspector.noPeers")}
           </div>
         ) : (
           <div className="divide-y divide-border">
-            {trackers.map((tr) => (
-              <div key={tr.url} className="py-2.5 text-[12px]">
-                <div
-                  data-selectable="true"
-                  className="break-all font-mono text-[11px] text-foreground"
-                >
-                  {tr.url}
+            {peers.map((peer) => (
+              <div key={`${peer.ip}:${peer.port}`} className="py-2 text-[11.5px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span data-selectable="true" className="truncate font-mono text-foreground">
+                    {peer.ip}:{peer.port}
+                  </span>
+                  <span className="tabular shrink-0 text-muted-foreground">
+                    {formatPercent(peer.progress)}
+                  </span>
                 </div>
-                <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span
-                    className={cn(
-                      tr.status === 2
-                        ? "text-tone-green"
-                        : tr.status === 4
-                          ? "text-tone-red"
-                          : "text-subtle-foreground",
+                <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-subtle-foreground">
+                  <span className="truncate">{peer.client || "—"}</span>
+                  <span className="tabular shrink-0">
+                    {peer.dl_speed > 0 && (
+                      <span className="text-tone-blue">↓ {formatSpeed(peer.dl_speed)}</span>
                     )}
-                  >
-                    {tr.status === 2
-                      ? t("inspector.trackerWorking")
-                      : tr.status === 4
-                        ? t("inspector.trackerError")
-                        : t("inspector.trackerWaiting")}
-                  </span>
-                  <span className="tabular">
-                    {t("inspector.peersCount", { count: Math.max(0, tr.num_peers || 0) })}
+                    {peer.dl_speed > 0 && peer.up_speed > 0 && " · "}
+                    {peer.up_speed > 0 && (
+                      <span className="text-tone-green">↑ {formatSpeed(peer.up_speed)}</span>
+                    )}
+                    {peer.dl_speed <= 0 && peer.up_speed <= 0 && (peer.flags || "—")}
                   </span>
                 </div>
-                {tr.msg && <div className="mt-1 text-[11px] text-subtle-foreground">{tr.msg}</div>}
               </div>
             ))}
           </div>

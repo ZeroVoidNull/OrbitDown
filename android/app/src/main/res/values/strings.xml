@@ -8,6 +8,7 @@
     <string name="login_title">Connect to qBittorrent</string>
     <string name="login_subtitle">Direct LAN HTTP or HTTPS · qBittorrent 4.x &amp; 5.x</string>
     <string name="login_server_url">Server URL</string>
+    <string name="login_server_name">Alias (optional)</string>
     <string name="login_server_hint">http://192.168.1.10:8080</string>
     <string name="login_username">Username</string>
     <string name="login_password">Password</string>
@@ -53,6 +54,20 @@
     <string name="action_pause_all">Pause all</string>
     <string name="action_recheck">Force recheck</string>
     <string name="action_reannounce">Force reannounce</string>
+    <string name="action_force_start">Force start</string>
+    <string name="action_copy_magnet">Copy magnet</string>
+    <string name="action_magnet_copied">Magnet link copied</string>
+    <string name="action_set_category">Category</string>
+    <string name="action_edit_tags">Tags</string>
+    <string name="action_set_location">Location</string>
+    <string name="action_speed_limit">Speed limit</string>
+    <string name="action_dl_limit_kib">Download limit (KiB/s, 0 = unlimited)</string>
+    <string name="action_up_limit_kib">Upload limit (KiB/s, 0 = unlimited)</string>
+    <string name="action_tags_hint">Comma-separated tags</string>
+    <string name="action_add_tags">Add tags</string>
+    <string name="action_remove_tags">Remove tags</string>
+    <string name="action_manage_servers">Add server</string>
+    <string name="action_remove_server">Remove</string>
     <string name="action_delete">Delete</string>
     <string name="action_delete_files">Also delete files from disk</string>
     <string name="action_cancel">Cancel</string>
@@ -71,13 +86,18 @@
     <string name="sort_progress">Progress</string>
     <string name="sort_speed">Download speed</string>
     <string name="category_label">Category</string>
+    <string name="tag_label">Tag</string>
     <string name="uncategorized">Uncategorized</string>
 
     <string name="add_title">Add Torrent</string>
     <string name="add_links_hint">Magnet or HTTP(S) URLs (one per line)</string>
     <string name="add_pick_files">Pick .torrent file</string>
     <string name="add_files_selected">%1$d .torrent file(s) selected</string>
+    <string name="add_save_path">Save path (optional)</string>
+    <string name="add_tags">Tags (comma-separated)</string>
     <string name="add_paused">Add paused</string>
+    <string name="add_sequential">Sequential download</string>
+    <string name="add_first_last">Prioritize first &amp; last pieces</string>
     <string name="add_success">Torrent added</string>
 
     <string name="detail_overview">Overview</string>
@@ -115,8 +135,17 @@
     <string name="settings_live_updates_summary">Show active download progress as an Android Live Update</string>
     <string name="settings_live_updates_legacy_summary">Show active download progress as an ongoing notification (full Live Updates require Android 16+)</string>
     <string name="settings_live_updates_permission">Live Updates permission</string>
+    <string name="settings_live_updates_bg">Background live refresh</string>
+    <string name="settings_live_updates_bg_summary">Run an on-demand foreground service only while downloads are active</string>
     <string name="settings_live_updates_status_ready">Enabled</string>
     <string name="settings_live_updates_status_needed">Allow in system settings</string>
+    <string name="settings_updates">Updates</string>
+    <string name="settings_check_update">Check for updates</string>
+    <string name="settings_checking_update">Checking…</string>
+    <string name="settings_version_current">Version v%1$s</string>
+    <string name="settings_up_to_date">Up to date (v%1$s)</string>
+    <string name="settings_update_available">v%1$s available · Tap to open</string>
+    <string name="settings_update_failed">Failed to check for updates</string>
     <string name="live_update_channel_name">Live transfer progress</string>
     <string name="live_update_channel_desc">Shows live download progress and transfer speed</string>
     <string name="live_update_multi_title">Downloading %1$d torrents</string>

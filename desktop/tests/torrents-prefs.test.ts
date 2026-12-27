@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { filterAndSortTorrents, mergeMainData, statusOf } from "../src/renderer/src/lib/torrents";
+import {
+  detectCompletedTorrents,
+  filterAndSortTorrents,
+  mergeMainData,
+  statusOf,
+} from "../src/renderer/src/lib/torrents";
 import {
   computePreferencePatch,
   maskPreferences,
@@ -87,5 +92,18 @@ describe("torrents domain & preferences", () => {
     expect(formatBytes(1024 * 1024)).toBe("1.00 MiB");
     expect(formatPercent(0.742)).toBe("74.2%");
     expect(formatDuration(125)).toBe("2m 5s");
+  });
+
+  it("detects download completion transitions only on incremental updates", () => {
+    const prev = {
+      a: sample({ hash: "a", name: "Finished Now", progress: 0.92 }),
+      b: sample({ hash: "b", name: "Already Done", progress: 1 }),
+    };
+    const next = {
+      a: sample({ hash: "a", name: "Finished Now", progress: 1 }),
+      b: sample({ hash: "b", name: "Already Done", progress: 1 }),
+    };
+    expect(detectCompletedTorrents(prev, next, true)).toEqual([]);
+    expect(detectCompletedTorrents(prev, next, false).map((t) => t.hash)).toEqual(["a"]);
   });
 });

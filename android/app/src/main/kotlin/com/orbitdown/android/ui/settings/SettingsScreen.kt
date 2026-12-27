@@ -1,6 +1,8 @@
 package com.orbitdown.android.ui.settings
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,16 +35,19 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.orbitdown.android.BuildConfig
 import com.orbitdown.android.R
 import com.orbitdown.android.data.AppUiState
 import com.orbitdown.android.data.AppViewModel
 import com.orbitdown.android.data.LiveUpdatesController
+import com.orbitdown.android.domain.ConnectionValidator
 import com.orbitdown.android.domain.LanguagePreference
 import com.orbitdown.android.domain.PreferenceFieldSpec
 import com.orbitdown.android.domain.PreferenceLocaleBundle
 import com.orbitdown.android.domain.PreferencesHelper
 import com.orbitdown.android.domain.ThemePreference
 import com.orbitdown.android.ui.theme.OrbitDialog
+import com.orbitdown.android.ui.theme.OrbitTextField
 import com.orbitdown.android.ui.theme.formatQbitError
 import com.orbitdown.android.ui.theme.isGlassEffectSupported
 import kotlinx.coroutines.launch
@@ -56,7 +61,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -160,7 +164,7 @@ fun SettingsTabContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            TextField(
+            OrbitTextField(
                 value = search,
                 onValueChange = { search = it },
                 label = stringResource(R.string.search_preferences),
@@ -259,6 +263,14 @@ fun SettingsTabContent(
                             }
                         },
                     )
+                    if (uiState.liveUpdatesEnabled) {
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_live_updates_bg),
+                            summary = stringResource(R.string.settings_live_updates_bg_summary),
+                            checked = uiState.liveUpdatesBackgroundEnabled,
+                            onCheckedChange = viewModel::setLiveUpdatesBackgroundEnabled,
+                        )
+                    }
                     if (uiState.liveUpdatesEnabled && (promotedSupported || !hasNotifPerm)) {
                         val ready = hasNotifPerm && (!promotedSupported || canPromote)
                         ArrowPreference(
@@ -284,9 +296,38 @@ fun SettingsTabContent(
             SmallTitle(text = stringResource(R.string.settings_connection))
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column {
+                    uiState.profiles.forEach { srv ->
+                        val isCurrent = srv.id == uiState.profile.id
+                        val title = srv.name.ifBlank { ConnectionValidator.displayHost(srv.url) }
+                        val summary = if (isCurrent) {
+                            "${srv.username} · qBittorrent ${uiState.capabilities?.version ?: "—"}"
+                        } else {
+                            "${srv.username} · ${srv.url}"
+                        }
+                        ArrowPreference(
+                            title = title,
+                            summary = summary,
+                            endActions = {
+                                if (isCurrent) {
+                                    Text(
+                                        text = stringResource(R.string.settings_live_updates_status_ready),
+                                        fontSize = 12.sp,
+                                        color = MiuixTheme.colorScheme.primary,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                if (!isCurrent && srv.id.isNotEmpty()) {
+                                    scope.launch {
+                                        runCatching { viewModel.switchProfile(srv.id) }
+                                            .onFailure { onNotice(formatQbitError(context, it)) }
+                                    }
+                                }
+                            },
+                        )
+                    }
                     ArrowPreference(
-                        title = uiState.profile.url.ifEmpty { "—" },
-                        summary = "${uiState.profile.username} · qBittorrent ${uiState.capabilities?.version ?: "—"}",
+                        title = stringResource(R.string.action_manage_servers),
                         onClick = { viewModel.signOut(forgetCredentials = false) },
                     )
                     ArrowPreference(
@@ -296,6 +337,37 @@ fun SettingsTabContent(
                     ArrowPreference(
                         title = stringResource(R.string.action_forget_credentials),
                         onClick = { viewModel.signOut(forgetCredentials = true) },
+                    )
+                }
+            }
+        }
+
+        item {
+            val info = uiState.updateInfo
+            SmallTitle(text = stringResource(R.string.settings_updates))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    val summaryText = when {
+                        uiState.checkingUpdate -> stringResource(R.string.settings_checking_update)
+                        info == null -> stringResource(R.string.settings_version_current, BuildConfig.VERSION_NAME)
+                        info.error != null -> stringResource(R.string.settings_update_failed)
+                        info.hasUpdate -> stringResource(R.string.settings_update_available, info.latestVersion)
+                        else -> stringResource(R.string.settings_up_to_date, info.currentVersion)
+                    }
+                    ArrowPreference(
+                        title = stringResource(R.string.settings_check_update),
+                        summary = summaryText,
+                        onClick = {
+                            if (info?.hasUpdate == true) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(info.releaseUrl)),
+                                    )
+                                }
+                            } else {
+                                viewModel.checkForUpdates()
+                            }
+                        },
                     )
                 }
             }
@@ -398,7 +470,7 @@ fun SettingsTabContent(
                         }
                     }
                 } else {
-                    TextField(
+                    OrbitTextField(
                         value = textVal,
                         onValueChange = { textVal = it },
                         label = label,

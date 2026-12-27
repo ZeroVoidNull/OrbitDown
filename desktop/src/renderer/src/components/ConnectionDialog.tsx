@@ -1,8 +1,10 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Eye, EyeOff, LogOut, Trash2 } from "lucide-react";
-import { canRetainSavedPassword, validateConnectionForm } from "@/lib/connection";
+import { CheckCircle2, Eye, EyeOff, LogOut, Plus, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { canRetainSavedPassword, displayHostLabel, validateConnectionForm } from "@/lib/connection";
 import { authenticateQbit, readSavedPassword } from "@/lib/qbit";
+import type { ConnectionProfile } from "../../../shared/ipc";
 import { useSessionStore } from "@/store/useSessionStore";
 import { useTorrentsStore } from "@/store/useTorrentsStore";
 import { useUiStore } from "@/store/useUiStore";
@@ -22,9 +24,11 @@ import {
 export function ConnectionDialog() {
   const { t } = useTranslation();
   const { showConnectionDialog, setShowConnectionDialog, notify } = useUiStore();
-  const { profile, login, logout, forgetCredentials } = useSessionStore();
+  const { profile, profiles, login, removeProfile, logout, forgetCredentials } = useSessionStore();
   const { resetData, syncNow } = useTorrentsStore();
 
+  const [editingId, setEditingId] = React.useState<string | undefined>(undefined);
+  const [name, setName] = React.useState("");
   const [url, setUrl] = React.useState("");
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -35,23 +39,31 @@ export function ConnectionDialog() {
   const [error, setError] = React.useState("");
   const [testedVersion, setTestedVersion] = React.useState("");
 
+  function loadIntoForm(target: ConnectionProfile | null) {
+    setEditingId(target?.id || undefined);
+    setName(target?.name || "");
+    setUrl(target?.url || "");
+    setUsername(target?.username || "");
+    setPassword("");
+    setBypassProxy(target?.bypassProxy ?? true);
+    setAllowInvalidCerts(target?.allowInvalidCerts ?? false);
+    setError("");
+    setTestedVersion("");
+  }
+
   React.useEffect(() => {
-    if (showConnectionDialog && profile) {
-      setUrl(profile.url);
-      setUsername(profile.username);
-      setPassword("");
-      setBypassProxy(profile.bypassProxy);
-      setAllowInvalidCerts(profile.allowInvalidCerts);
-      setError("");
-      setTestedVersion("");
+    if (showConnectionDialog) {
+      loadIntoForm(profile);
     }
   }, [showConnectionDialog, profile]);
 
-  const retainPassword = canRetainSavedPassword(profile, url, username);
+  const editingProfile =
+    (editingId ? profiles.find((p) => p.id === editingId) : null) || null;
+  const retainPassword = canRetainSavedPassword(editingProfile, url, username);
 
   async function runSubmit(mode: "test" | "save") {
     if (busyMode) return;
-    const validationKey = validateConnectionForm(profile, {
+    const validationKey = validateConnectionForm(editingProfile, {
       url,
       username,
       password,
@@ -81,6 +93,8 @@ export function ConnectionDialog() {
         setTestedVersion(res.capabilities.version);
       } else {
         await login({
+          id: editingId,
+          name,
           url,
           username,
           password: effectivePassword,
@@ -104,11 +118,62 @@ export function ConnectionDialog() {
       open={showConnectionDialog}
       onOpenChange={(v) => !busyMode && setShowConnectionDialog(v)}
     >
-      <DialogContent>
+      <DialogContent className="max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>{t("connection.title")}</DialogTitle>
+          <DialogTitle>{t("connection.manageServers")}</DialogTitle>
           <DialogDescription>{t("connection.subtitle")}</DialogDescription>
         </DialogHeader>
+
+        {/* Saved server chips */}
+        {profiles.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3">
+            {profiles.map((srv) => {
+              const selected = srv.id === editingId;
+              return (
+                <div
+                  key={srv.id || `${srv.url}::${srv.username}`}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11.5px]",
+                    selected
+                      ? "border-foreground/50 bg-accent font-medium text-foreground"
+                      : "border-border bg-sidebar text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => loadIntoForm(srv)}
+                    className="max-w-[160px] truncate cursor-pointer"
+                  >
+                    {srv.name || displayHostLabel(srv.url)}
+                  </button>
+                  {profiles.length > 1 && srv.id && (
+                    <button
+                      type="button"
+                      title={t("common.remove")}
+                      onClick={async () => {
+                        await removeProfile(srv.id!);
+                        if (editingId === srv.id) loadIntoForm(null);
+                      }}
+                      className="text-subtle-foreground hover:text-destructive cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={Boolean(busyMode)}
+              onClick={() => loadIntoForm(null)}
+            >
+              <Plus className="h-3 w-3" />
+              {t("connection.addServer")}
+            </Button>
+          </div>
+        )}
 
         <form
           onSubmit={(e) => {
@@ -117,6 +182,18 @@ export function ConnectionDialog() {
           }}
           className="space-y-3"
         >
+          <div>
+            <label className="mb-1 block text-[12px] font-medium text-muted-foreground">
+              {t("connection.serverName")}
+            </label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t("connection.serverNamePlaceholder")}
+              disabled={Boolean(busyMode)}
+            />
+          </div>
+
           <div>
             <label className="mb-1 block text-[12px] font-medium text-muted-foreground">
               {t("connection.serverUrl")}

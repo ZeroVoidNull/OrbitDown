@@ -4,8 +4,10 @@ import {
   buildMultipartPayload,
   buildTargetUrl,
   classifyNodeError,
+  destroyKeepAliveAgents,
   executeQbitRequest,
   extractSidFromHeaders,
+  setSystemProxyExecutor,
 } from "../src/main/qbit-http";
 
 describe("main qbit-http direct transport", () => {
@@ -82,6 +84,8 @@ describe("main qbit-http direct transport", () => {
   });
 
   afterAll(async () => {
+    setSystemProxyExecutor(null);
+    destroyKeepAliveAgents();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
@@ -151,5 +155,42 @@ describe("main qbit-http direct transport", () => {
         Object.assign(new Error("self signed"), { code: "DEPTH_ZERO_SELF_SIGNED_CERT" }),
       ).code,
     ).toBe("ERR_TLS_SELF_SIGNED");
+  });
+
+  it("routes requests through registered system-proxy executor only when bypassProxy is false", async () => {
+    let proxyCalled = false;
+    setSystemProxyExecutor(async (target) => {
+      proxyCalled = true;
+      return {
+        status: 200,
+        bodyBuffer: Buffer.from(`proxied:${target.pathname}`),
+        bodyText: `proxied:${target.pathname}`,
+      };
+    });
+    try {
+      const proxied = await executeQbitRequest({
+        baseUrl,
+        path: "/api/v2/app/version",
+        method: "GET",
+        bypassProxy: false,
+        allowInvalidCerts: false,
+      });
+      expect(proxyCalled).toBe(true);
+      expect(proxied.bodyText).toBe("proxied:/qb/api/v2/app/version");
+
+      proxyCalled = false;
+      const direct = await executeQbitRequest({
+        baseUrl,
+        path: "/api/v2/app/version",
+        method: "GET",
+        sid: "lan-session-42",
+        bypassProxy: true,
+        allowInvalidCerts: false,
+      });
+      expect(proxyCalled).toBe(false);
+      expect(direct.bodyText).toBe("v5.1.2");
+    } finally {
+      setSystemProxyExecutor(null);
+    }
   });
 });

@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Add
@@ -68,7 +70,9 @@ import com.orbitdown.android.domain.TorrentSort
 import com.orbitdown.android.ui.add.AddTorrentDialog
 import com.orbitdown.android.ui.detail.TorrentDetailDialog
 import com.orbitdown.android.ui.settings.SettingsTabContent
+import com.orbitdown.android.ui.theme.AndroidSpeedSparkline
 import com.orbitdown.android.ui.theme.OrbitDialog
+import com.orbitdown.android.ui.theme.OrbitTextField
 import com.orbitdown.android.ui.theme.OrbitTopBar
 import com.orbitdown.android.ui.theme.OrbitTopBarActionButton
 import com.orbitdown.android.ui.theme.formatQbitError
@@ -83,11 +87,11 @@ import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
@@ -122,6 +126,13 @@ fun MainShellScreen(
             viewModel.refreshLiveUpdateNotification()
         }
     }
+    LaunchedEffect(uiState.pendingIntake) {
+        if (uiState.pendingIntake != null) {
+            activeTab = 0
+            showAdd = true
+        }
+    }
+
     LaunchedEffect(uiState.liveUpdatesEnabled) {
         if (
             uiState.liveUpdatesEnabled &&
@@ -327,6 +338,7 @@ fun MainShellScreen(
 
         AddTorrentDialog(
             show = showAdd,
+            uiState = uiState,
             viewModel = viewModel,
             backdrop = activeBackdrop,
             onDismiss = { showAdd = false },
@@ -338,6 +350,7 @@ fun MainShellScreen(
 
         TorrentDetailDialog(
             torrent = detailTorrentHash?.let { uiState.torrents[it] },
+            uiState = uiState,
             viewModel = viewModel,
             backdrop = activeBackdrop,
             onDismiss = { detailTorrentHash = null },
@@ -351,7 +364,10 @@ fun MainShellScreen(
             backdrop = activeBackdrop,
             onDismissRequest = { showFilter = false },
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
                     text = stringResource(R.string.sort_label),
                     fontSize = 12.5.sp,
@@ -399,6 +415,34 @@ fun MainShellScreen(
                             Text(
                                 cat,
                                 fontWeight = if (uiState.categoryFilter == cat) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+                if (uiState.tags.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.tag_label),
+                        fontSize = 12.5.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Button(
+                        onClick = { viewModel.setTagFilter("") },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(R.string.status_all),
+                            fontWeight = if (uiState.tagFilter.isEmpty()) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    }
+                    uiState.tags.forEach { tag ->
+                        Button(
+                            onClick = { viewModel.setTagFilter(tag) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                tag,
+                                fontWeight = if (uiState.tagFilter == tag) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
                     }
@@ -473,6 +517,7 @@ private fun TasksListBody(
         uiState.searchQuery,
         uiState.statusFilter,
         uiState.categoryFilter,
+        uiState.tagFilter,
         uiState.sort,
     ) {
         TorrentFilters.filterAndSort(
@@ -481,86 +526,118 @@ private fun TasksListBody(
             status = uiState.statusFilter,
             category = uiState.categoryFilter,
             sort = uiState.sort,
+            tag = uiState.tagFilter,
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-        contentPadding = PaddingValues(
-            start = 14.dp,
-            end = 14.dp,
-            top = contentPadding.calculateTopPadding() + 6.dp,
-            bottom = contentPadding.calculateBottomPadding() + 112.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    var showSparkline by remember { mutableStateOf(false) }
+
+    PullToRefresh(
+        isRefreshing = uiState.refreshing,
+        onRefresh = viewModel::refreshManually,
+        contentPadding = contentPadding,
+        topAppBarScrollBehavior = scrollBehavior,
+        modifier = Modifier.fillMaxSize(),
     ) {
-        // Live speed & free space summary card
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(
+                start = 14.dp,
+                end = 14.dp,
+                top = contentPadding.calculateTopPadding() + 6.dp,
+                bottom = contentPadding.calculateBottomPadding() + 112.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Live speed, free space & collapsible sparkline summary card
+            item {
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { showSparkline = !showSparkline },
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "${ConnectionValidator.displayHost(uiState.profile.url)} · ${uiState.capabilities?.version ?: "—"}",
-                            fontSize = 11.5.sp,
-                            color = if (uiState.syncDegraded) Color(0xFFDC2626) else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(
-                                text = "↓ ${Formatters.speed(uiState.transfer.dlInfoSpeed)}",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MiuixTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = "↑ ${Formatters.speed(uiState.transfer.upInfoSpeed)}",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF16A34A),
-                            )
-                            Text(
-                                text = Formatters.bytes(uiState.transfer.freeSpaceOnDisk),
-                                fontSize = 12.5.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                val hostLabel = uiState.profile.name.ifBlank {
+                                    ConnectionValidator.displayHost(uiState.profile.url)
+                                }
+                                Text(
+                                    text = "$hostLabel · ${uiState.capabilities?.version ?: "—"}",
+                                    fontSize = 11.5.sp,
+                                    color = if (uiState.syncDegraded) Color(0xFFDC2626) else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(
+                                        text = "↓ ${Formatters.speed(uiState.transfer.dlInfoSpeed)}",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MiuixTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = "↑ ${Formatters.speed(uiState.transfer.upInfoSpeed)}",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF16A34A),
+                                    )
+                                    Text(
+                                        text = Formatters.bytes(uiState.transfer.freeSpaceOnDisk),
+                                        fontSize = 12.5.sp,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            }
+
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        runCatching { viewModel.toggleAltSpeed() }
+                                            .onFailure { onNotice(formatQbitError(context, it)) }
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.summary_alt_speed),
+                                    fontSize = 11.5.sp,
+                                    color = if (uiState.transfer.useAltSpeedLimits) Color(0xFFD97706) else MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+
+                        if (showSparkline) {
+                            AndroidSpeedSparkline(
+                                samples = uiState.speedHistory,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp),
                             )
                         }
                     }
-
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                runCatching { viewModel.toggleAltSpeed() }
-                                    .onFailure { onNotice(formatQbitError(context, it)) }
-                            }
-                        },
-                    ) {
-                        Text(
-                            text = stringResource(R.string.summary_alt_speed),
-                            fontSize = 11.5.sp,
-                            color = if (uiState.transfer.useAltSpeedLimits) Color(0xFFD97706) else MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
                 }
             }
-        }
 
-        // Search box
-        item {
-            TextField(
-                value = uiState.searchQuery,
-                onValueChange = viewModel::setSearch,
-                label = stringResource(R.string.search_torrents),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+            // Search box
+            item {
+                OrbitTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = viewModel::setSearch,
+                    label = stringResource(R.string.search_torrents),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
         // Status chips
         item {
@@ -625,6 +702,7 @@ private fun TasksListBody(
                     onLongClick = { onEnterSelect(torrent.hash) },
                 )
             }
+        }
         }
     }
 }

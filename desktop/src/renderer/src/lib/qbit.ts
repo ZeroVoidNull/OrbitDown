@@ -1,5 +1,6 @@
 import type {
   ConnectionProfile,
+  ConnectionStoreSnapshot,
   QbitErrorCode,
   QbitIpcResponse,
   SaveConnectionInput,
@@ -32,13 +33,20 @@ export const isDemoMode =
 const BROWSER_CONN_KEY = "orbitdown.v2.connection";
 const BROWSER_PASS_KEY = "orbitdown.v2.password";
 
-let demoProfile: ConnectionProfile = {
-  configured: true,
-  url: "http://192.168.1.10:8080",
-  username: "admin",
-  passwordSaved: true,
-  bypassProxy: true,
-  allowInvalidCerts: false,
+let demoStore: ConnectionStoreSnapshot = {
+  activeId: "demo-lan",
+  profiles: [
+    {
+      id: "demo-lan",
+      name: "Home NAS",
+      configured: true,
+      url: "http://192.168.1.10:8080",
+      username: "admin",
+      passwordSaved: true,
+      bypassProxy: true,
+      allowInvalidCerts: false,
+    },
+  ],
 };
 
 // Active session runtime state
@@ -95,8 +103,72 @@ export function clearActiveSession(): void {
 
 // —— Connection profile storage ——
 
+export async function listSavedConnections(): Promise<ConnectionStoreSnapshot> {
+  if (isDemoMode) {
+    return {
+      activeId: demoStore.activeId,
+      profiles: demoStore.profiles.map((p) => ({ ...p })),
+    };
+  }
+  if (inElectron) {
+    return window.orbitdown!.connection.list();
+  }
+  const single = await readSavedConnection();
+  if (!single.configured) return { activeId: "", profiles: [] };
+  const id = single.id || "browser-default";
+  return {
+    activeId: id,
+    profiles: [{ ...single, id }],
+  };
+}
+
+export async function setActiveSavedConnection(id: string): Promise<ConnectionStoreSnapshot> {
+  if (isDemoMode) {
+    if (demoStore.profiles.some((p) => p.id === id)) {
+      demoStore = { ...demoStore, activeId: id };
+    }
+    return listSavedConnections();
+  }
+  if (inElectron) {
+    return window.orbitdown!.connection.setActive(id);
+  }
+  return listSavedConnections();
+}
+
+export async function removeSavedConnection(id: string): Promise<ConnectionStoreSnapshot> {
+  if (isDemoMode) {
+    const profiles = demoStore.profiles.filter((p) => p.id !== id);
+    demoStore = {
+      activeId: demoStore.activeId === id ? profiles[0]?.id || "" : demoStore.activeId,
+      profiles,
+    };
+    return listSavedConnections();
+  }
+  if (inElectron) {
+    return window.orbitdown!.connection.remove(id);
+  }
+  localStorage.removeItem(BROWSER_CONN_KEY);
+  sessionStorage.removeItem(BROWSER_PASS_KEY);
+  return { activeId: "", profiles: [] };
+}
+
 export async function readSavedConnection(): Promise<ConnectionProfile> {
-  if (isDemoMode) return { ...demoProfile };
+  if (isDemoMode) {
+    const active =
+      demoStore.profiles.find((p) => p.id === demoStore.activeId) || demoStore.profiles[0];
+    return active
+      ? { ...active }
+      : {
+          id: "",
+          name: "",
+          configured: false,
+          url: "",
+          username: "",
+          passwordSaved: false,
+          bypassProxy: true,
+          allowInvalidCerts: false,
+        };
+  }
   if (inElectron) {
     return window.orbitdown!.connection.read();
   }
@@ -104,6 +176,8 @@ export async function readSavedConnection(): Promise<ConnectionProfile> {
     const raw = localStorage.getItem(BROWSER_CONN_KEY);
     if (!raw) {
       return {
+        id: "",
+        name: "",
         configured: false,
         url: "",
         username: "",
@@ -117,6 +191,8 @@ export async function readSavedConnection(): Promise<ConnectionProfile> {
     const url = parsed.url || "";
     const username = parsed.username || "";
     return {
+      id: parsed.id || "browser-default",
+      name: parsed.name || "",
       configured: Boolean(url && username),
       url,
       username,
@@ -126,6 +202,8 @@ export async function readSavedConnection(): Promise<ConnectionProfile> {
     };
   } catch {
     return {
+      id: "",
+      name: "",
       configured: false,
       url: "",
       username: "",
@@ -147,11 +225,15 @@ export async function readSavedPassword(url: string, username: string): Promise<
 export async function saveConnection(input: SaveConnectionInput): Promise<ConnectionProfile> {
   const normalized: SaveConnectionInput = {
     ...input,
+    name: (input.name || "").trim(),
     url: normalizeConnectionUrl(input.url),
     username: input.username.trim(),
   };
   if (isDemoMode) {
-    demoProfile = {
+    const id = normalized.id || `demo-${Date.now()}`;
+    const entry: ConnectionProfile = {
+      id,
+      name: normalized.name || "",
       configured: true,
       url: normalized.url,
       username: normalized.username,
@@ -159,7 +241,14 @@ export async function saveConnection(input: SaveConnectionInput): Promise<Connec
       bypassProxy: normalized.bypassProxy,
       allowInvalidCerts: normalized.allowInvalidCerts,
     };
-    return { ...demoProfile };
+    const idx = demoStore.profiles.findIndex(
+      (p) => p.id === id || (p.url === entry.url && p.username === entry.username),
+    );
+    const profiles = [...demoStore.profiles];
+    if (idx >= 0) profiles[idx] = entry;
+    else profiles.push(entry);
+    demoStore = { activeId: id, profiles };
+    return { ...entry };
   }
   if (inElectron) {
     return window.orbitdown!.connection.save(normalized);
@@ -167,6 +256,8 @@ export async function saveConnection(input: SaveConnectionInput): Promise<Connec
   localStorage.setItem(
     BROWSER_CONN_KEY,
     JSON.stringify({
+      id: normalized.id || "browser-default",
+      name: normalized.name || "",
       url: normalized.url,
       username: normalized.username,
       bypassProxy: normalized.bypassProxy,
@@ -181,14 +272,10 @@ export async function saveConnection(input: SaveConnectionInput): Promise<Connec
 
 export async function eraseSavedConnection(url: string, username: string): Promise<void> {
   if (isDemoMode) {
-    demoProfile = {
-      configured: false,
-      url: "",
-      username: "",
-      passwordSaved: false,
-      bypassProxy: true,
-      allowInvalidCerts: false,
-    };
+    const profiles = demoStore.profiles.filter(
+      (p) => !(p.url === url && p.username === username),
+    );
+    demoStore = { activeId: profiles[0]?.id || "", profiles };
     return;
   }
   if (inElectron) {
@@ -496,16 +583,29 @@ export const qbitApi = {
             bytes: new Uint8Array(await f.arrayBuffer()),
           })),
         );
-        const res = await window.orbitdown!.qbit.upload({
-          baseUrl: activeUrl,
-          path: "/api/v2/torrents/add",
-          sid: activeSid,
-          bypassProxy: activeBypassProxy,
-          allowInvalidCerts: activeAllowInvalidCerts,
-          fields: adaptedFields,
-          files,
-        });
+        const attemptUpload = () =>
+          window.orbitdown!.qbit.upload({
+            baseUrl: activeUrl,
+            path: "/api/v2/torrents/add",
+            sid: activeSid,
+            bypassProxy: activeBypassProxy,
+            allowInvalidCerts: activeAllowInvalidCerts,
+            fields: adaptedFields,
+            files,
+          });
+
+        let res = await attemptUpload();
         if (!res.ok) throw new QbitApiError(res.errorCode || "ERR_NETWORK", 0, res.errorDetail);
+        if (res.status === 403 && (await reloginOnce())) {
+          res = await attemptUpload();
+          if (!res.ok) throw new QbitApiError(res.errorCode || "ERR_NETWORK", 0, res.errorDetail);
+        }
+        if (res.status === 403) {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("orbitdown:unauthorized"));
+          }
+          throw new QbitApiError("ERR_SESSION_REJECTED", 403);
+        }
         if (res.status < 200 || res.status >= 300 || res.bodyText.trim() === "Fails.") {
           throw new QbitApiError("ERR_TORRENT_ADD_FAILED", res.status);
         }
@@ -513,21 +613,28 @@ export const qbitApi = {
       }
 
       // Browser dev fallback via FormData through Vite dynamic proxy
-      const formData = new FormData();
-      for (const [k, v] of Object.entries(adaptedFields)) formData.append(k, v);
-      for (const file of params.files) formData.append("torrents", file);
-      const res = await fetch("/__qbit__/api/v2/torrents/add", {
-        method: "POST",
-        headers: {
-          "x-qbit-target": activeUrl,
-          "x-qbit-bypass-proxy": activeBypassProxy ? "1" : "0",
-          "x-qbit-insecure": activeAllowInvalidCerts ? "1" : "0",
-          ...(activeSid ? { "x-qbit-sid": activeSid } : {}),
-        },
-        body: formData,
-      });
-      const text = await res.text();
-      if (!res.ok || text.trim() === "Fails.") {
+      const attemptBrowserUpload = async () => {
+        const formData = new FormData();
+        for (const [k, v] of Object.entries(adaptedFields)) formData.append(k, v);
+        for (const file of params.files!) formData.append("torrents", file);
+        const res = await fetch("/__qbit__/api/v2/torrents/add", {
+          method: "POST",
+          headers: {
+            "x-qbit-target": activeUrl,
+            "x-qbit-bypass-proxy": activeBypassProxy ? "1" : "0",
+            "x-qbit-insecure": activeAllowInvalidCerts ? "1" : "0",
+            ...(activeSid ? { "x-qbit-sid": activeSid } : {}),
+          },
+          body: formData,
+        });
+        return { ok: res.ok, status: res.status, text: await res.text() };
+      };
+
+      let res = await attemptBrowserUpload();
+      if (res.status === 403 && (await reloginOnce())) {
+        res = await attemptBrowserUpload();
+      }
+      if (!res.ok || res.text.trim() === "Fails.") {
         throw new QbitApiError("ERR_TORRENT_ADD_FAILED", res.status);
       }
       return;
@@ -539,31 +646,56 @@ export const qbitApi = {
     }
   },
 
+  addTrackers: (hash: string, urls: string[]) =>
+    authenticatedRequest<string>("/api/v2/torrents/addTrackers", "POST", {
+      hash,
+      urls: urls.join("\n"),
+    }),
+
+  removeTrackers: (hash: string, urls: string[]) =>
+    authenticatedRequest<string>("/api/v2/torrents/removeTrackers", "POST", {
+      hash,
+      urls: urls.join("|"),
+    }),
+
   exportTorrent: async (hash: string, suggestedName: string): Promise<boolean> => {
     const path = `/api/v2/torrents/export?hash=${encodeURIComponent(hash)}`;
     if (isDemoMode) return true;
     if (inElectron) {
-      const result = await window.orbitdown!.qbit.download({
-        baseUrl: activeUrl,
-        path,
-        sid: activeSid,
-        bypassProxy: activeBypassProxy,
-        allowInvalidCerts: activeAllowInvalidCerts,
-        suggestedName,
-      });
+      const attemptDownload = () =>
+        window.orbitdown!.qbit.download({
+          baseUrl: activeUrl,
+          path,
+          sid: activeSid,
+          bypassProxy: activeBypassProxy,
+          allowInvalidCerts: activeAllowInvalidCerts,
+          suggestedName,
+        });
+      let result = await attemptDownload();
+      if (!result.ok && result.status === 403 && (await reloginOnce())) {
+        result = await attemptDownload();
+      }
       if (!result.ok) {
+        if (result.status === 403 && typeof window !== "undefined") {
+          window.dispatchEvent(new Event("orbitdown:unauthorized"));
+        }
         throw new QbitApiError(result.errorCode || "ERR_EXPORT_FAILED", result.status || 0);
       }
       return !result.canceled;
     }
-    const res = await fetch(`/__qbit__${path}`, {
-      headers: {
-        "x-qbit-target": activeUrl,
-        "x-qbit-bypass-proxy": activeBypassProxy ? "1" : "0",
-        "x-qbit-insecure": activeAllowInvalidCerts ? "1" : "0",
-        ...(activeSid ? { "x-qbit-sid": activeSid } : {}),
-      },
-    });
+    const attemptBrowserDownload = () =>
+      fetch(`/__qbit__${path}`, {
+        headers: {
+          "x-qbit-target": activeUrl,
+          "x-qbit-bypass-proxy": activeBypassProxy ? "1" : "0",
+          "x-qbit-insecure": activeAllowInvalidCerts ? "1" : "0",
+          ...(activeSid ? { "x-qbit-sid": activeSid } : {}),
+        },
+      });
+    let res = await attemptBrowserDownload();
+    if (res.status === 403 && (await reloginOnce())) {
+      res = await attemptBrowserDownload();
+    }
     if (!res.ok) throw new QbitApiError("ERR_EXPORT_FAILED", res.status);
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);

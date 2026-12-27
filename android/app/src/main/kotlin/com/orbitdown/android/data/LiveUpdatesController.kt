@@ -47,18 +47,7 @@ class LiveUpdatesController(private val context: Context) {
         channelCreated = true
     }
 
-    @SuppressLint("MissingPermission")
-    fun update(snapshot: LiveUpdateSnapshot?, hostLabel: String) {
-        if (snapshot == null) {
-            cancel()
-            return
-        }
-        if (!hasNotificationPermission(context)) {
-            cancel()
-            return
-        }
-        if (snapshot == lastSnapshot && hostLabel == lastHostLabel) return
-
+    fun buildNotification(snapshot: LiveUpdateSnapshot, hostLabel: String): android.app.Notification {
         ensureChannel()
 
         val title = if (snapshot.activeCount == 1) {
@@ -93,7 +82,7 @@ class LiveUpdatesController(private val context: Context) {
                     .setColor(ORBIT_COBALT_ARGB),
             )
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_orbitdown)
             .setContentTitle(title)
             .setContentText(contentText)
@@ -108,9 +97,24 @@ class LiveUpdatesController(private val context: Context) {
             .setShortCriticalText(snapshot.shortCriticalText)
             .setStyle(progressStyle)
             .setProgress(100, snapshot.progressPercent, snapshot.indeterminate)
+            .build()
+    }
 
+    @SuppressLint("MissingPermission")
+    fun update(snapshot: LiveUpdateSnapshot?, hostLabel: String) {
+        if (snapshot == null) {
+            cancel()
+            return
+        }
+        if (!hasNotificationPermission(context)) {
+            cancel()
+            return
+        }
+        if (snapshot == lastSnapshot && hostLabel == lastHostLabel) return
+
+        val notification = buildNotification(snapshot, hostLabel)
         runCatching {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
             lastSnapshot = snapshot
             lastHostLabel = hostLabel
         }

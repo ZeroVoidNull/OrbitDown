@@ -29,7 +29,7 @@ import {
 
 export function AddTorrentDialog() {
   const { t } = useTranslation();
-  const { showAddDialog, setShowAddDialog, notify } = useUiStore();
+  const { showAddDialog, setShowAddDialog, pendingIntake, clearPendingIntake, notify } = useUiStore();
   const { categories, defaultSavePath, syncNow } = useTorrentsStore();
 
   const [tab, setTab] = React.useState<"links" | "files">("links");
@@ -53,6 +53,21 @@ export function AddTorrentDialog() {
       setError("");
     }
   }, [showAddDialog, defaultSavePath]);
+
+  React.useEffect(() => {
+    if (!showAddDialog || !pendingIntake) return;
+    if (pendingIntake.files && pendingIntake.files.length > 0) {
+      setTab("files");
+      setFiles(pendingIntake.files);
+    } else if (pendingIntake.urls && pendingIntake.urls.length > 0) {
+      setTab("links");
+      setUrls((prev) => {
+        const merged = [prev.trim(), ...pendingIntake.urls!].filter(Boolean);
+        return [...new Set(merged)].join("\n");
+      });
+    }
+    clearPendingIntake();
+  }, [showAddDialog, pendingIntake, clearPendingIntake]);
 
   const canSubmit =
     tab === "links" ? urls.trim().length > 0 : files.length > 0;

@@ -1,6 +1,11 @@
 package com.orbitdown.android.ui.detail
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitdown.android.R
+import com.orbitdown.android.data.AppUiState
 import com.orbitdown.android.data.AppViewModel
 import com.orbitdown.android.domain.Formatters
 import com.orbitdown.android.domain.StatusKey
@@ -35,6 +41,7 @@ import com.orbitdown.android.domain.TorrentFileDto
 import com.orbitdown.android.domain.TorrentFilters
 import com.orbitdown.android.domain.TrackerDto
 import com.orbitdown.android.ui.theme.OrbitDialog
+import com.orbitdown.android.ui.theme.OrbitTextField
 import com.orbitdown.android.ui.theme.formatQbitError
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -47,9 +54,19 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private enum class DetailEditMode {
+    NONE,
+    CATEGORY,
+    TAGS,
+    LOCATION,
+    LIMITS,
+    DELETE,
+}
+
 @Composable
 fun TorrentDetailDialog(
     torrent: Torrent?,
+    uiState: AppUiState,
     viewModel: AppViewModel,
     backdrop: Backdrop?,
     onDismiss: () -> Unit,
@@ -61,8 +78,13 @@ fun TorrentDetailDialog(
     var tab by remember(torrent.hash) { mutableIntStateOf(0) }
     var files by remember(torrent.hash) { mutableStateOf<List<TorrentFileDto>>(emptyList()) }
     var trackers by remember(torrent.hash) { mutableStateOf<List<TrackerDto>>(emptyList()) }
-    var showDeleteConfirm by remember(torrent.hash) { mutableStateOf(false) }
+    var editMode by remember(torrent.hash) { mutableStateOf(DetailEditMode.NONE) }
     var deleteFiles by remember(torrent.hash) { mutableStateOf(false) }
+    var categoryDraft by remember(torrent.hash) { mutableStateOf(torrent.category) }
+    var tagsDraft by remember(torrent.hash) { mutableStateOf("") }
+    var locationDraft by remember(torrent.hash) { mutableStateOf(torrent.savePath) }
+    var dlLimitDraft by remember(torrent.hash) { mutableStateOf("0") }
+    var upLimitDraft by remember(torrent.hash) { mutableStateOf("0") }
 
     LaunchedEffect(torrent.hash) {
         runCatching { viewModel.loadFiles(torrent.hash) }.onSuccess { files = it }
@@ -70,6 +92,18 @@ fun TorrentDetailDialog(
     }
 
     val isPaused = TorrentFilters.statusKeyOf(torrent.state) == StatusKey.PAUSED
+
+    fun copyMagnet() {
+        val xt = if (torrent.hash.length == 64) {
+            "urn:btmh:1220${torrent.hash}"
+        } else {
+            "urn:btih:${torrent.hash}"
+        }
+        val magnet = "magnet:?xt=$xt&dn=${Uri.encode(torrent.name)}"
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("Magnet", magnet))
+        onNotice(context.getString(R.string.action_magnet_copied))
+    }
 
     OrbitDialog(
         show = true,
@@ -80,7 +114,7 @@ fun TorrentDetailDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 520.dp),
+                .heightIn(max = 540.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             TabRow(
@@ -109,7 +143,56 @@ fun TorrentDetailDialog(
                             stringResource(R.string.detail_eta),
                             if (torrent.progress >= 1.0) "—" else Formatters.duration(torrent.eta),
                         )
+                        DetailRow(stringResource(R.string.category_label), torrent.category.ifEmpty { "—" })
+                        DetailRow(stringResource(R.string.tag_label), torrent.tags.ifEmpty { "—" })
                         DetailRow(stringResource(R.string.detail_save_path), torrent.savePath.ifEmpty { "—" })
+
+                        // Secondary quick actions strip
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Button(onClick = ::copyMagnet) {
+                                Text(stringResource(R.string.action_copy_magnet), fontSize = 12.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        runCatching { viewModel.setForceStart(listOf(torrent.hash), true) }
+                                            .onSuccess { onNotice(context.getString(R.string.action_force_start)) }
+                                            .onFailure { onNotice(formatQbitError(context, it)) }
+                                    }
+                                },
+                            ) {
+                                Text(stringResource(R.string.action_force_start), fontSize = 12.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        runCatching { viewModel.reannounce(listOf(torrent.hash)) }
+                                            .onSuccess { onNotice(context.getString(R.string.action_reannounce)) }
+                                            .onFailure { onNotice(formatQbitError(context, it)) }
+                                    }
+                                },
+                            ) {
+                                Text(stringResource(R.string.action_reannounce), fontSize = 12.sp)
+                            }
+                            Button(onClick = { editMode = DetailEditMode.CATEGORY }) {
+                                Text(stringResource(R.string.action_set_category), fontSize = 12.sp)
+                            }
+                            Button(onClick = { editMode = DetailEditMode.TAGS }) {
+                                Text(stringResource(R.string.action_edit_tags), fontSize = 12.sp)
+                            }
+                            Button(onClick = { editMode = DetailEditMode.LOCATION }) {
+                                Text(stringResource(R.string.action_set_location), fontSize = 12.sp)
+                            }
+                            Button(onClick = { editMode = DetailEditMode.LIMITS }) {
+                                Text(stringResource(R.string.action_speed_limit), fontSize = 12.sp)
+                            }
+                        }
                     }
 
                     1 -> {
@@ -233,80 +316,246 @@ fun TorrentDetailDialog(
                 }
             }
 
-            if (showDeleteConfirm) {
-                SwitchPreference(
-                    title = stringResource(R.string.action_delete_files),
-                    checked = deleteFiles,
-                    onCheckedChange = { deleteFiles = it },
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = { showDeleteConfirm = false },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    viewModel.deleteTorrents(listOf(torrent.hash), deleteFiles)
-                                    onDismiss()
-                                } catch (e: Exception) {
-                                    onNotice(formatQbitError(context, e))
+            when (editMode) {
+                DetailEditMode.CATEGORY -> {
+                    OrbitTextField(
+                        value = categoryDraft,
+                        onValueChange = { categoryDraft = it },
+                        label = stringResource(R.string.category_label),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (uiState.categories.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            uiState.categories.forEach { cat ->
+                                Button(onClick = { categoryDraft = cat }) {
+                                    Text(cat, fontSize = 11.5.sp)
                                 }
                             }
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.action_delete), color = Color(0xFFDC2626))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { editMode = DetailEditMode.NONE }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    runCatching { viewModel.setCategory(listOf(torrent.hash), categoryDraft.trim()) }
+                                        .onSuccess {
+                                            editMode = DetailEditMode.NONE
+                                            onNotice(context.getString(R.string.action_done))
+                                        }
+                                        .onFailure { onNotice(formatQbitError(context, it)) }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.action_save), color = MiuixTheme.colorScheme.onPrimary)
+                        }
                     }
                 }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    if (isPaused) viewModel.startTorrents(listOf(torrent.hash))
-                                    else viewModel.stopTorrents(listOf(torrent.hash))
-                                    onDismiss()
-                                } catch (e: Exception) {
-                                    onNotice(formatQbitError(context, e))
+
+                DetailEditMode.TAGS -> {
+                    OrbitTextField(
+                        value = tagsDraft,
+                        onValueChange = { tagsDraft = it },
+                        label = stringResource(R.string.action_tags_hint),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { editMode = DetailEditMode.NONE }) {
+                            Text(stringResource(R.string.action_cancel), fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    runCatching { viewModel.addTags(listOf(torrent.hash), tagsDraft.trim()) }
+                                        .onSuccess {
+                                            tagsDraft = ""
+                                            editMode = DetailEditMode.NONE
+                                            onNotice(context.getString(R.string.action_done))
+                                        }
+                                        .onFailure { onNotice(formatQbitError(context, it)) }
                                 }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            text = if (isPaused) stringResource(R.string.action_resume)
-                            else stringResource(R.string.action_pause),
-                            color = MiuixTheme.colorScheme.onPrimary,
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    viewModel.recheck(listOf(torrent.hash))
-                                    onNotice(context.getString(R.string.action_recheck))
-                                } catch (e: Exception) {
-                                    onNotice(formatQbitError(context, e))
+                            },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.action_add_tags), fontSize = 12.sp, color = MiuixTheme.colorScheme.onPrimary)
+                        }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    runCatching { viewModel.removeTags(listOf(torrent.hash), tagsDraft.trim()) }
+                                        .onSuccess {
+                                            tagsDraft = ""
+                                            editMode = DetailEditMode.NONE
+                                            onNotice(context.getString(R.string.action_done))
+                                        }
+                                        .onFailure { onNotice(formatQbitError(context, it)) }
                                 }
-                            }
-                        },
-                    ) {
-                        Text(stringResource(R.string.action_recheck))
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.action_remove_tags), fontSize = 12.sp)
+                        }
                     }
-                    Button(onClick = { showDeleteConfirm = true }) {
-                        Text(stringResource(R.string.action_delete), color = Color(0xFFDC2626))
+                }
+
+                DetailEditMode.LOCATION -> {
+                    OrbitTextField(
+                        value = locationDraft,
+                        onValueChange = { locationDraft = it },
+                        label = stringResource(R.string.detail_save_path),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { editMode = DetailEditMode.NONE }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    runCatching { viewModel.setLocation(listOf(torrent.hash), locationDraft.trim()) }
+                                        .onSuccess {
+                                            editMode = DetailEditMode.NONE
+                                            onNotice(context.getString(R.string.action_done))
+                                        }
+                                        .onFailure { onNotice(formatQbitError(context, it)) }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.action_save), color = MiuixTheme.colorScheme.onPrimary)
+                        }
+                    }
+                }
+
+                DetailEditMode.LIMITS -> {
+                    OrbitTextField(
+                        value = dlLimitDraft,
+                        onValueChange = { dlLimitDraft = it },
+                        label = stringResource(R.string.action_dl_limit_kib),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OrbitTextField(
+                        value = upLimitDraft,
+                        onValueChange = { upLimitDraft = it },
+                        label = stringResource(R.string.action_up_limit_kib),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { editMode = DetailEditMode.NONE }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                        Button(
+                            onClick = {
+                                val dlBytes = (dlLimitDraft.trim().toLongOrNull() ?: 0L).coerceAtLeast(0L) * 1024L
+                                val upBytes = (upLimitDraft.trim().toLongOrNull() ?: 0L).coerceAtLeast(0L) * 1024L
+                                scope.launch {
+                                    runCatching {
+                                        viewModel.setDownloadLimit(listOf(torrent.hash), dlBytes)
+                                        viewModel.setUploadLimit(listOf(torrent.hash), upBytes)
+                                    }
+                                        .onSuccess {
+                                            editMode = DetailEditMode.NONE
+                                            onNotice(context.getString(R.string.action_done))
+                                        }
+                                        .onFailure { onNotice(formatQbitError(context, it)) }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.action_save), color = MiuixTheme.colorScheme.onPrimary)
+                        }
+                    }
+                }
+
+                DetailEditMode.DELETE -> {
+                    SwitchPreference(
+                        title = stringResource(R.string.action_delete_files),
+                        checked = deleteFiles,
+                        onCheckedChange = { deleteFiles = it },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = { editMode = DetailEditMode.NONE },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        viewModel.deleteTorrents(listOf(torrent.hash), deleteFiles)
+                                        onDismiss()
+                                    } catch (e: Exception) {
+                                        onNotice(formatQbitError(context, e))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.action_delete), color = Color(0xFFDC2626))
+                        }
+                    }
+                }
+
+                DetailEditMode.NONE -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        if (isPaused) viewModel.startTorrents(listOf(torrent.hash))
+                                        else viewModel.stopTorrents(listOf(torrent.hash))
+                                        onDismiss()
+                                    } catch (e: Exception) {
+                                        onNotice(formatQbitError(context, e))
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (isPaused) stringResource(R.string.action_resume)
+                                else stringResource(R.string.action_pause),
+                                color = MiuixTheme.colorScheme.onPrimary,
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        viewModel.recheck(listOf(torrent.hash))
+                                        onNotice(context.getString(R.string.action_recheck))
+                                    } catch (e: Exception) {
+                                        onNotice(formatQbitError(context, e))
+                                    }
+                                }
+                            },
+                        ) {
+                            Text(stringResource(R.string.action_recheck))
+                        }
+                        Button(onClick = { editMode = DetailEditMode.DELETE }) {
+                            Text(stringResource(R.string.action_delete), color = Color(0xFFDC2626))
+                        }
                     }
                 }
             }

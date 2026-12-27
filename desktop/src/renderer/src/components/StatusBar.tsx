@@ -7,12 +7,14 @@ import { qbitApi } from "@/lib/qbit";
 import { useTorrentsStore } from "@/store/useTorrentsStore";
 import { useUiStore } from "@/store/useUiStore";
 import { translateError } from "@/i18n";
+import { SpeedSparkline } from "./SpeedSparkline";
 
 export function StatusBar({ visibleCount }: { visibleCount: number }) {
   const { t } = useTranslation();
-  const { serverState, torrents, syncError, syncNow } = useTorrentsStore();
+  const { serverState, speedHistory, torrents, syncError, syncNow } = useTorrentsStore();
   const { notify } = useUiStore();
   const [toggling, setToggling] = React.useState(false);
+  const [showChart, setShowChart] = React.useState(false);
 
   const totalCount = Object.keys(torrents).length;
   const altOn = Boolean(serverState.use_alt_speed_limits);
@@ -87,15 +89,36 @@ export function StatusBar({ visibleCount }: { visibleCount: number }) {
         <span>{t("statusbar.altSpeed")}</span>
       </button>
 
-      <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-tone-blue">
-        <ArrowDown className="h-3 w-3" />
-        {formatSpeed(serverState.dl_info_speed)}
-      </span>
+      <div className="relative flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setShowChart((v) => !v)}
+          title={t("statusbar.speedHistory")}
+          className="inline-flex items-center gap-3 rounded px-1 py-0.5 transition-colors hover:bg-accent cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-tone-blue">
+            <ArrowDown className="h-3 w-3" />
+            {formatSpeed(serverState.dl_info_speed)}
+          </span>
 
-      <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-tone-green">
-        <ArrowUp className="h-3 w-3" />
-        {formatSpeed(serverState.up_info_speed)}
-      </span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-tone-green">
+            <ArrowUp className="h-3 w-3" />
+            {formatSpeed(serverState.up_info_speed)}
+          </span>
+        </button>
+
+        {showChart && (
+          <div className="absolute bottom-7 right-0 z-40 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-lg">
+            <div className="mb-1.5 flex items-center justify-between gap-4 text-[11px] text-muted-foreground">
+              <span>{t("statusbar.speedHistory")}</span>
+              <span className="tabular font-mono">
+                ↓ {formatSpeed(serverState.dl_info_speed)} · ↑ {formatSpeed(serverState.up_info_speed)}
+              </span>
+            </div>
+            <SpeedSparkline samples={speedHistory} width={240} height={60} />
+          </div>
+        )}
+      </div>
     </footer>
   );
 }

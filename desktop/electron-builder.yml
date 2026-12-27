@@ -6,6 +6,18 @@ directories:
 files:
   - out/**/*
   - package.json
+extraResources:
+  - from: ../brand/app-icon-1024.png
+    to: tray-icon.png
+protocols:
+  - name: Magnet URI
+    schemes:
+      - magnet
+fileAssociations:
+  - ext: torrent
+    name: BitTorrent File
+    mimeType: application/x-bittorrent
+    role: Viewer
 mac:
   icon: ../brand/icon.icns
   category: public.app-category.utilities

@@ -1,12 +1,15 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { X } from "lucide-react";
+import { Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { qbitApi } from "@/lib/qbit";
+import { formatSpeed } from "@/lib/format";
+import { inElectron, qbitApi } from "@/lib/qbit";
 import { filterAndSortTorrents } from "@/lib/torrents";
+import type { IncomingIntakePayload } from "../../shared/ipc";
 import { useSessionStore } from "@/store/useSessionStore";
 import { useTorrentsStore } from "@/store/useTorrentsStore";
 import { useUiStore } from "@/store/useUiStore";
+import { translateError } from "@/i18n";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Titlebar } from "@/components/Titlebar";
 import { Sidebar } from "@/components/Sidebar";
@@ -20,11 +23,22 @@ import { RssView } from "@/views/RssView";
 import { ToolsView } from "@/views/ToolsView";
 import { SettingsView } from "@/views/SettingsView";
 
+function toFilesFromIntake(payload: IncomingIntakePayload): File[] {
+  if (!payload.files?.length) return [];
+  return payload.files.map((item) => {
+    const bytes = item.bytes instanceof Uint8Array ? item.bytes : new Uint8Array(item.bytes);
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    return new File([copy.buffer], item.name, { type: "application/x-bittorrent" });
+  });
+}
+
 export function App() {
   const { t } = useTranslation();
   const { booting, authenticated, initialize, handleUnauthorized } = useSessionStore();
   const {
     torrents,
+    serverState,
     filter,
     failures,
     syncNow,
@@ -32,15 +46,27 @@ export function App() {
     setDefaultSavePath,
     setMultiSelect,
   } = useTorrentsStore();
-  const { page, setPage, setShowAddDialog, initTheme, toast, dismissToast } = useUiStore();
+  const {
+    page,
+    setPage,
+    setShowAddDialog,
+    enqueueIntake,
+    initTheme,
+    initDesktopPrefs,
+    toast,
+    dismissToast,
+    notify,
+  } = useUiStore();
   const searchRef = React.useRef<HTMLInputElement | null>(null);
+  const [draggingFiles, setDraggingFiles] = React.useState(false);
 
-  // Boot theme and session
+  // Boot theme, desktop prefs, and session
   React.useEffect(() => {
     let cleanupTheme: (() => void) | undefined;
     void initTheme().then((fn) => {
       cleanupTheme = fn;
     });
+    void initDesktopPrefs();
     void initialize();
 
     const onUnauthorized = () => {
@@ -60,7 +86,20 @@ export function App() {
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    void syncNow();
+    const handleCompleted = (completed: Array<{ name: string }>) => {
+      const prefs = useUiStore.getState().desktopPrefs;
+      if (!prefs.notifyOnComplete) return;
+      for (const item of completed.slice(0, 3)) {
+        const title = t("notifications.downloadComplete");
+        if (inElectron) {
+          void window.orbitdown!.desktop.notify(title, item.name);
+        } else {
+          notify(`${title}: ${item.name}`);
+        }
+      }
+    };
+
+    void syncNow(handleCompleted);
     void qbitApi
       .get<{ save_path?: string }>("/api/v2/app/preferences")
       .then((p) => {
@@ -75,14 +114,14 @@ export function App() {
         ? 12000
         : Math.min(30000, 2000 * 2 ** Math.min(useTorrentsStore.getState().failures, 4));
       timer = setTimeout(async () => {
-        await syncNow();
+        await syncNow(handleCompleted);
         schedule();
       }, delay);
     };
     schedule();
 
     const onVis = () => {
-      if (!document.hidden) void syncNow();
+      if (!document.hidden) void syncNow(handleCompleted);
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -90,7 +129,104 @@ export function App() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [authenticated]);
+  }, [authenticated, t]);
+
+  // Keep Electron system tray tooltip updated with live transfer speeds
+  React.useEffect(() => {
+    if (!inElectron) return;
+    if (!authenticated) {
+      void window.orbitdown!.desktop.updateTrayTooltip("OrbitDown");
+      return;
+    }
+    const dl = formatSpeed(serverState.dl_info_speed);
+    const up = formatSpeed(serverState.up_info_speed);
+    void window.orbitdown!.desktop.updateTrayTooltip(`OrbitDown · ↓ ${dl} · ↑ ${up}`);
+  }, [authenticated, serverState.dl_info_speed, serverState.up_info_speed]);
+
+  // Listen to Electron tray menu actions & OS magnet: / .torrent intake
+  React.useEffect(() => {
+    if (!authenticated || !inElectron) return;
+
+    const acceptIntake = (payload: IncomingIntakePayload | null) => {
+      if (!payload) return;
+      const files = toFilesFromIntake(payload);
+      if (!payload.urls?.length && !files.length) return;
+      enqueueIntake({ urls: payload.urls, files });
+    };
+
+    void window.orbitdown!.desktop.consumePendingIntake().then(acceptIntake);
+    const offIntake = window.orbitdown!.desktop.onIncomingIntake(acceptIntake);
+    const offTray = window.orbitdown!.desktop.onTrayAction((action) => {
+      if (action === "addTorrent") {
+        setShowAddDialog(true);
+      } else if (action === "resumeAll") {
+        void qbitApi
+          .startTorrents([])
+          .then(() => syncNow())
+          .then(() => notify(t("actions.done")))
+          .catch((err) => notify(translateError(err), "error"));
+      } else if (action === "pauseAll") {
+        void qbitApi
+          .stopTorrents([])
+          .then(() => syncNow())
+          .then(() => notify(t("actions.done")))
+          .catch((err) => notify(translateError(err), "error"));
+      }
+    });
+
+    return () => {
+      offIntake();
+      offTray();
+    };
+  }, [authenticated, enqueueIntake, notify, setShowAddDialog, syncNow, t]);
+
+  // Global window drag-and-drop for .torrent files
+  React.useEffect(() => {
+    if (!authenticated) return;
+    let dragDepth = 0;
+
+    const hasFileDrag = (e: DragEvent) =>
+      Array.from(e.dataTransfer?.types || []).includes("Files");
+
+    const onDragEnter = (e: DragEvent) => {
+      if (!hasFileDrag(e)) return;
+      e.preventDefault();
+      dragDepth += 1;
+      setDraggingFiles(true);
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (!hasFileDrag(e)) return;
+      e.preventDefault();
+    };
+    const onDragLeave = (e: DragEvent) => {
+      if (!hasFileDrag(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) setDraggingFiles(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFileDrag(e)) return;
+      e.preventDefault();
+      dragDepth = 0;
+      setDraggingFiles(false);
+      const dropped = Array.from(e.dataTransfer?.files || []).filter((f) =>
+        f.name.toLowerCase().endsWith(".torrent"),
+      );
+      if (dropped.length > 0) {
+        enqueueIntake({ files: dropped });
+      }
+    };
+
+    window.addEventListener("dragenter", onDragEnter);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragenter", onDragEnter);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, [authenticated, enqueueIntake]);
 
   // Desktop keyboard shortcuts (Cmd/Ctrl+F, Cmd/Ctrl+N, Cmd/Ctrl+,, Escape)
   React.useEffect(() => {
@@ -134,7 +270,7 @@ export function App() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-background">
+    <div className="relative flex h-full flex-col overflow-hidden bg-background">
       <Titlebar searchRef={searchRef} />
 
       <div className="flex min-h-0 flex-1">
@@ -150,6 +286,17 @@ export function App() {
 
       <AddTorrentDialog />
       <ConnectionDialog />
+
+      {draggingFiles && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-[2px]">
+          <div className="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-foreground/40 bg-card px-8 py-6 shadow-lg">
+            <Upload className="h-6 w-6 text-foreground" />
+            <div className="text-[13.5px] font-medium text-foreground">
+              {t("addTorrent.dropPrompt")}
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div

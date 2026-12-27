@@ -1,8 +1,8 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { Search } from "lucide-react";
+import { ExternalLink, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { qbitApi } from "@/lib/qbit";
+import { inElectron, qbitApi } from "@/lib/qbit";
 import {
   computePreferencePatch,
   fromDisplayNumber,
@@ -29,8 +29,19 @@ export function SettingsView() {
   const { t } = useTranslation();
   const { profile } = useSessionStore();
   const { setDefaultSavePath, syncNow } = useTorrentsStore();
-  const { themeMode, setThemeMode, language, setLanguage, setShowConnectionDialog, notify } =
-    useUiStore();
+  const {
+    themeMode,
+    setThemeMode,
+    language,
+    setLanguage,
+    desktopPrefs,
+    updateDesktopPrefs,
+    updateResult,
+    checkingUpdate,
+    checkForUpdates,
+    setShowConnectionDialog,
+    notify,
+  } = useUiStore();
 
   const [section, setSection] = React.useState<string>("app");
   const [search, setSearch] = React.useState("");
@@ -242,12 +253,94 @@ export function SettingsView() {
                         {t("settings.connectionSection")}
                       </div>
                       <div className="font-mono text-[11.5px] text-subtle-foreground">
+                        {profile?.name ? `${profile.name} · ` : ""}
                         {profile?.url || "—"} ({profile?.username || "—"})
                       </div>
                     </div>
                     <Button variant="outline" size="sm" onClick={() => setShowConnectionDialog(true)}>
                       {t("settings.manageConnection")}
                     </Button>
+                  </div>
+
+                  {inElectron && (
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <div>
+                        <div className="text-[12.5px] font-medium">
+                          {t("settings.minimizeToTray")}
+                        </div>
+                        <div className="text-[11.5px] text-subtle-foreground">
+                          {t("settings.minimizeToTrayHint")}
+                        </div>
+                      </div>
+                      <Switch
+                        checked={desktopPrefs.minimizeToTray}
+                        onCheckedChange={(checked) =>
+                          void updateDesktopPrefs({ minimizeToTray: checked })
+                        }
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-4 py-3">
+                    <div>
+                      <div className="text-[12.5px] font-medium">
+                        {t("settings.notifyOnComplete")}
+                      </div>
+                      <div className="text-[11.5px] text-subtle-foreground">
+                        {t("settings.notifyOnCompleteHint")}
+                      </div>
+                    </div>
+                    <Switch
+                      checked={desktopPrefs.notifyOnComplete}
+                      onCheckedChange={(checked) =>
+                        void updateDesktopPrefs({ notifyOnComplete: checked })
+                      }
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 py-3">
+                    <div>
+                      <div className="text-[12.5px] font-medium">
+                        {t("settings.updatesSection")}
+                      </div>
+                      <div className="text-[11.5px] text-subtle-foreground">
+                        {updateResult
+                          ? updateResult.error
+                            ? t("settings.updateCheckFailed")
+                            : updateResult.hasUpdate
+                              ? t("settings.updateAvailable", {
+                                  version: updateResult.latestVersion,
+                                })
+                              : t("settings.upToDate", { version: updateResult.currentVersion })
+                          : t("settings.currentVersion", { version: "1.1.0" })}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {updateResult?.hasUpdate && (
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={() => {
+                            if (inElectron) {
+                              void window.orbitdown!.shell.openExternal(updateResult.releaseUrl);
+                            } else {
+                              window.open(updateResult.releaseUrl, "_blank", "noopener,noreferrer");
+                            }
+                          }}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          {t("settings.downloadUpdate")}
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={checkingUpdate}
+                        onClick={() => void checkForUpdates()}
+                      >
+                        {checkingUpdate ? t("settings.checkingUpdate") : t("settings.checkUpdate")}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>

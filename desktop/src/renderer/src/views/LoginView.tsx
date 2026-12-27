@@ -1,8 +1,9 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, Eye, EyeOff, Globe, Moon, Sun } from "lucide-react";
-import { validateConnectionForm } from "@/lib/connection";
-import { authenticateQbit, inElectron } from "@/lib/qbit";
+import { canRetainSavedPassword, displayHostLabel, validateConnectionForm } from "@/lib/connection";
+import { authenticateQbit, inElectron, readSavedPassword } from "@/lib/qbit";
+import type { ConnectionProfile } from "../../../shared/ipc";
 import { useSessionStore } from "@/store/useSessionStore";
 import { useUiStore } from "@/store/useUiStore";
 import { translateError } from "@/i18n";
@@ -13,9 +14,10 @@ import { Checkbox } from "@/components/ui/controls";
 
 export function LoginView() {
   const { t, i18n } = useTranslation();
-  const { profile, authError, login } = useSessionStore();
+  const { profile, profiles, authError, login } = useSessionStore();
   const { resolvedDark, setThemeMode, setLanguage } = useUiStore();
 
+  const [selectedProfile, setSelectedProfile] = React.useState<ConnectionProfile | null>(profile);
   const [url, setUrl] = React.useState(profile?.url || "");
   const [username, setUsername] = React.useState(profile?.username || "");
   const [password, setPassword] = React.useState("");
@@ -31,13 +33,29 @@ export function LoginView() {
   const [testedVersion, setTestedVersion] = React.useState("");
 
   React.useEffect(() => {
-    if (profile?.url && !url) setUrl(profile.url);
+    if (profile?.url && !url) {
+      setSelectedProfile(profile);
+      setUrl(profile.url);
+    }
     if (profile?.username && !username) setUsername(profile.username);
   }, [profile]);
 
+  const retainPassword = canRetainSavedPassword(selectedProfile, url, username);
+
+  function pickSavedProfile(p: ConnectionProfile) {
+    setSelectedProfile(p);
+    setUrl(p.url);
+    setUsername(p.username);
+    setPassword("");
+    setBypassProxy(p.bypassProxy);
+    setAllowInvalidCerts(p.allowInvalidCerts);
+    setError("");
+    setTestedVersion("");
+  }
+
   async function run(mode: "test" | "connect") {
     if (busyMode) return;
-    const validationKey = validateConnectionForm(null, {
+    const validationKey = validateConnectionForm(selectedProfile, {
       url,
       username,
       password,
@@ -54,17 +72,27 @@ export function LoginView() {
     setError("");
     setTestedVersion("");
     try {
+      const effectivePassword =
+        password || (retainPassword ? await readSavedPassword(url, username) : "");
       if (mode === "test") {
         const res = await authenticateQbit({
           url,
           username,
-          password,
+          password: effectivePassword,
           bypassProxy,
           allowInvalidCerts,
         });
         setTestedVersion(res.capabilities.version);
       } else {
-        await login({ url, username, password, bypassProxy, allowInvalidCerts });
+        await login({
+          id: selectedProfile?.id,
+          name: selectedProfile?.name,
+          url,
+          username,
+          password: effectivePassword,
+          bypassProxy,
+          allowInvalidCerts,
+        });
         setPassword("");
       }
     } catch (err) {
@@ -118,6 +146,21 @@ export function LoginView() {
               </p>
             </div>
           </div>
+
+          {profiles.length > 1 && (
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {profiles.map((srv) => (
+                <button
+                  key={srv.id || `${srv.url}::${srv.username}`}
+                  type="button"
+                  onClick={() => pickSavedProfile(srv)}
+                  className="rounded border border-border bg-sidebar px-2 py-1 text-[11.5px] text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground cursor-pointer"
+                >
+                  {srv.name || displayHostLabel(srv.url)}
+                </button>
+              ))}
+            </div>
+          )}
 
           <form
             onSubmit={(e) => {
@@ -173,6 +216,7 @@ export function LoginView() {
                     setError("");
                     setTestedVersion("");
                   }}
+                  placeholder={retainPassword ? t("connection.passwordRetained") : ""}
                   className="pr-8"
                   disabled={Boolean(busyMode)}
                 />

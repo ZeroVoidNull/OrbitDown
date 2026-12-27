@@ -135,3 +135,23 @@ export function filterAndSortTorrents(tasks: Torrent[], filter: Filters): Torren
       return cmp !== 0 ? cmp * dir : a.name.localeCompare(b.name);
     });
 }
+
+/**
+ * Detects torrents that transitioned from downloading (< 1.0) to completed (>= 1.0)
+ * on an incremental maindata update (never fires on initial full_update).
+ */
+export function detectCompletedTorrents(
+  prevTorrents: Record<string, Torrent>,
+  nextTorrents: Record<string, Torrent>,
+  isFullUpdate: boolean,
+): Torrent[] {
+  if (isFullUpdate) return [];
+  const completed: Torrent[] = [];
+  for (const [hash, next] of Object.entries(nextTorrents)) {
+    const prev = prevTorrents[hash];
+    if (prev && prev.progress < 1 && next.progress >= 1) {
+      completed.push(next);
+    }
+  }
+  return completed;
+}

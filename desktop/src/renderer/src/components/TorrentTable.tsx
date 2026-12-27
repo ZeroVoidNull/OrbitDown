@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatDuration, formatPercent, formatSpeed } from "@/lib/format";
@@ -36,6 +37,8 @@ export type RowContextAction =
   | "export"
   | "delete";
 
+const ROW_HEIGHT = 38;
+
 export function TorrentTable({
   torrents,
   onAction,
@@ -54,6 +57,14 @@ export function TorrentTable({
     toggleHashSelected,
   } = useTorrentsStore();
 
+  const scrollRef = React.useRef<HTMLDivElement | null>(null);
+  const virtualizer = useVirtualizer({
+    count: torrents.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 12,
+  });
+
   function sortIndicator(col: SortColumn) {
     if (filter.sortBy !== col) return null;
     return filter.sortDir === "asc" ? (
@@ -70,221 +81,267 @@ export function TorrentTable({
     return [row.hash];
   }
 
-  return (
-    <div className="flex-1 overflow-auto">
-      <table className="w-full table-fixed border-collapse">
-        <thead>
-          <tr className="sticky top-0 z-10 h-[30px] border-b border-border bg-toolbar text-[11.5px] font-medium text-subtle-foreground">
-            <th
-              className="cursor-pointer px-2.5 text-left hover:text-foreground"
-              onClick={() => toggleSort("name")}
-            >
-              {t("table.name")}
-              {sortIndicator("name")}
-            </th>
-            <th
-              className="w-[100px] cursor-pointer px-2.5 text-left hover:text-foreground"
-              onClick={() => toggleSort("status")}
-            >
-              {t("table.status")}
-              {sortIndicator("status")}
-            </th>
-            <th
-              className="w-[118px] cursor-pointer px-2.5 text-left hover:text-foreground"
-              onClick={() => toggleSort("progress")}
-            >
-              {t("table.progress")}
-              {sortIndicator("progress")}
-            </th>
-            <th
-              className="w-[82px] cursor-pointer px-2.5 text-right hover:text-foreground"
-              onClick={() => toggleSort("size")}
-            >
-              {t("table.size")}
-              {sortIndicator("size")}
-            </th>
-            <th
-              className="w-[92px] cursor-pointer px-2.5 text-right hover:text-foreground"
-              onClick={() => toggleSort("dlspeed")}
-            >
-              {t("table.downSpeed")}
-              {sortIndicator("dlspeed")}
-            </th>
-            <th
-              className="w-[94px] cursor-pointer px-2.5 text-right hover:text-foreground"
-              onClick={() => toggleSort("eta")}
-            >
-              {t("table.eta")}
-              {sortIndicator("eta")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {torrents.map((torrent) => {
-            const st = statusOf(torrent.state);
-            const isSelected = multiSelect
-              ? selectedHashes.includes(torrent.hash)
-              : activeHash === torrent.hash;
-            const toneText =
-              st.tone === "blue"
-                ? "text-tone-blue"
-                : st.tone === "green"
-                  ? "text-tone-green"
-                  : st.tone === "amber"
-                    ? "text-tone-amber"
-                    : st.tone === "red"
-                      ? "text-tone-red"
-                      : "text-subtle-foreground";
-            const toneBar =
-              st.tone === "blue"
-                ? "bg-tone-blue"
-                : st.tone === "green"
-                  ? "bg-tone-green"
-                  : st.tone === "amber"
-                    ? "bg-tone-amber"
-                    : st.tone === "red"
-                      ? "bg-tone-red"
-                      : "bg-subtle-foreground";
-            const targets = resolveTargets(torrent);
-            const singleTarget = targets.length === 1;
+  const virtualRows = virtualizer.getVirtualItems();
+  const totalHeight = virtualizer.getTotalSize();
 
-            return (
-              <ContextMenu key={torrent.hash}>
-                <ContextMenuTrigger asChild>
-                  <tr
-                    onClick={() => {
-                      setActiveHash(torrent.hash);
-                      if (multiSelect) toggleHashSelected(torrent.hash);
-                    }}
-                    onContextMenu={() => setActiveHash(torrent.hash)}
+  return (
+    <div ref={scrollRef} className="flex-1 overflow-auto">
+      {/* Sticky header */}
+      <div className="sticky top-0 z-10 flex h-[30px] items-center border-b border-border bg-toolbar text-[11.5px] font-medium text-subtle-foreground">
+        <button
+          type="button"
+          onClick={() => toggleSort("name")}
+          className="flex min-w-0 flex-1 cursor-pointer items-center px-2.5 text-left hover:text-foreground"
+        >
+          <span className="truncate">{t("table.name")}</span>
+          {sortIndicator("name")}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleSort("status")}
+          className="flex w-[100px] shrink-0 cursor-pointer items-center px-2.5 text-left hover:text-foreground"
+        >
+          <span className="truncate">{t("table.status")}</span>
+          {sortIndicator("status")}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleSort("progress")}
+          className="flex w-[118px] shrink-0 cursor-pointer items-center px-2.5 text-left hover:text-foreground"
+        >
+          <span className="truncate">{t("table.progress")}</span>
+          {sortIndicator("progress")}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleSort("size")}
+          className="flex w-[82px] shrink-0 cursor-pointer items-center justify-end px-2.5 text-right hover:text-foreground"
+        >
+          <span className="truncate">{t("table.size")}</span>
+          {sortIndicator("size")}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleSort("dlspeed")}
+          className="flex w-[92px] shrink-0 cursor-pointer items-center justify-end px-2.5 text-right hover:text-foreground"
+        >
+          <span className="truncate">{t("table.downSpeed")}</span>
+          {sortIndicator("dlspeed")}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleSort("upspeed")}
+          className="hidden w-[88px] shrink-0 cursor-pointer items-center justify-end px-2.5 text-right hover:text-foreground xl:flex"
+        >
+          <span className="truncate">{t("table.upSpeed")}</span>
+          {sortIndicator("upspeed")}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleSort("eta")}
+          className="flex w-[94px] shrink-0 cursor-pointer items-center justify-end px-2.5 text-right hover:text-foreground"
+        >
+          <span className="truncate">{t("table.eta")}</span>
+          {sortIndicator("eta")}
+        </button>
+      </div>
+
+      {/* Virtualized body */}
+      <div className="relative w-full" style={{ height: `${totalHeight}px` }}>
+        {virtualRows.map((virtualRow) => {
+          const torrent = torrents[virtualRow.index]!;
+          const st = statusOf(torrent.state);
+          const isSelected = multiSelect
+            ? selectedHashes.includes(torrent.hash)
+            : activeHash === torrent.hash;
+          const toneText =
+            st.tone === "blue"
+              ? "text-tone-blue"
+              : st.tone === "green"
+                ? "text-tone-green"
+                : st.tone === "amber"
+                  ? "text-tone-amber"
+                  : st.tone === "red"
+                    ? "text-tone-red"
+                    : "text-subtle-foreground";
+          const toneBar =
+            st.tone === "blue"
+              ? "bg-tone-blue"
+              : st.tone === "green"
+                ? "bg-tone-green"
+                : st.tone === "amber"
+                  ? "bg-tone-amber"
+                  : st.tone === "red"
+                    ? "bg-tone-red"
+                    : "bg-subtle-foreground";
+          const targets = resolveTargets(torrent);
+          const singleTarget = targets.length === 1;
+
+          return (
+            <ContextMenu key={torrent.hash}>
+              <ContextMenuTrigger asChild>
+                <div
+                  role="row"
+                  onClick={() => {
+                    setActiveHash(torrent.hash);
+                    if (multiSelect) toggleHashSelected(torrent.hash);
+                  }}
+                  onContextMenu={() => setActiveHash(torrent.hash)}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    height: `${ROW_HEIGHT}px`,
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                  className={cn(
+                    "flex items-center border-b border-border text-[12.5px] transition-colors select-none",
+                    isSelected ? "bg-selected" : "hover:bg-muted/65",
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2 px-2.5">
+                    {multiSelect && (
+                      <Checkbox
+                        checked={selectedHashes.includes(torrent.hash)}
+                        onClick={(e) => e.stopPropagation()}
+                        onCheckedChange={() => toggleHashSelected(torrent.hash)}
+                      />
+                    )}
+                    <span className="truncate font-medium text-foreground" title={torrent.name}>
+                      {torrent.name}
+                    </span>
+                    {torrent.category && (
+                      <span className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+                        {torrent.category}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="w-[100px] shrink-0 truncate px-2.5">
+                    <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-medium", toneText)}>
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                      <span className="truncate">{t(st.labelKey)}</span>
+                    </span>
+                  </div>
+
+                  <div className="w-[118px] shrink-0 px-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="h-[4px] flex-1 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className={cn("h-full rounded-full transition-[width] duration-300", toneBar)}
+                          style={{ width: formatPercent(torrent.progress) }}
+                        />
+                      </div>
+                      <span className="tabular w-[38px] text-right text-[11.5px] text-muted-foreground">
+                        {formatPercent(torrent.progress)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="tabular w-[82px] shrink-0 truncate px-2.5 text-right text-muted-foreground">
+                    {formatBytes(torrent.size)}
+                  </div>
+
+                  <div
                     className={cn(
-                      "h-[38px] border-b border-border text-[12.5px] transition-colors",
-                      isSelected ? "bg-selected" : "hover:bg-muted/65",
+                      "tabular w-[92px] shrink-0 truncate px-2.5 text-right",
+                      torrent.dlspeed > 0 ? "font-medium text-tone-blue" : "text-subtle-foreground",
                     )}
                   >
-                    <td className="truncate px-2.5">
-                      <div className="flex min-w-0 items-center gap-2">
-                        {multiSelect && (
-                          <Checkbox
-                            checked={selectedHashes.includes(torrent.hash)}
-                            onClick={(e) => e.stopPropagation()}
-                            onCheckedChange={() => toggleHashSelected(torrent.hash)}
-                          />
-                        )}
-                        <span className="truncate font-medium text-foreground" title={torrent.name}>
-                          {torrent.name}
-                        </span>
-                        {torrent.category && (
-                          <span className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
-                            {torrent.category}
-                          </span>
-                        )}
-                      </div>
-                    </td>
+                    {torrent.dlspeed > 0 ? formatSpeed(torrent.dlspeed) : "—"}
+                  </div>
 
-                    <td className="truncate px-2.5">
-                      <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-medium", toneText)}>
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-                        <span className="truncate">{t(st.labelKey)}</span>
-                      </span>
-                    </td>
+                  <div
+                    className={cn(
+                      "tabular hidden w-[88px] shrink-0 truncate px-2.5 text-right xl:block",
+                      torrent.upspeed > 0 ? "font-medium text-tone-green" : "text-subtle-foreground",
+                    )}
+                  >
+                    {torrent.upspeed > 0 ? formatSpeed(torrent.upspeed) : "—"}
+                  </div>
 
-                    <td className="px-2.5">
-                      <div className="flex items-center gap-2">
-                        <div className="h-[4px] flex-1 overflow-hidden rounded-full bg-muted">
-                          <div
-                            className={cn("h-full rounded-full transition-[width] duration-300", toneBar)}
-                            style={{ width: formatPercent(torrent.progress) }}
-                          />
-                        </div>
-                        <span className="tabular w-[38px] text-right text-[11.5px] text-muted-foreground">
-                          {formatPercent(torrent.progress)}
-                        </span>
-                      </div>
-                    </td>
+                  <div className="tabular w-[94px] shrink-0 truncate px-2.5 text-right text-[12px] text-muted-foreground">
+                    {torrent.progress >= 1
+                      ? t("table.ratioValue", { value: torrent.ratio.toFixed(2) })
+                      : torrent.dlspeed > 0
+                        ? formatDuration(torrent.eta)
+                        : "—"}
+                  </div>
+                </div>
+              </ContextMenuTrigger>
 
-                    <td className="tabular truncate px-2.5 text-right text-muted-foreground">
-                      {formatBytes(torrent.size)}
-                    </td>
-
-                    <td
-                      className={cn(
-                        "tabular truncate px-2.5 text-right",
-                        torrent.dlspeed > 0 ? "font-medium text-tone-blue" : "text-subtle-foreground",
-                      )}
-                    >
-                      {torrent.dlspeed > 0 ? formatSpeed(torrent.dlspeed) : "—"}
-                    </td>
-
-                    <td className="tabular truncate px-2.5 text-right text-[12px] text-muted-foreground">
-                      {torrent.progress >= 1
-                        ? t("table.ratioValue", { value: torrent.ratio.toFixed(2) })
-                        : torrent.dlspeed > 0
-                          ? formatDuration(torrent.eta)
-                          : "—"}
-                    </td>
-                  </tr>
-                </ContextMenuTrigger>
-
-                <ContextMenuContent>
-                  <ContextMenuItem onSelect={() => onAction("start", targets, torrent)}>
-                    {t("actions.resume")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onAction("stop", targets, torrent)}>
-                    {t("actions.pause")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onAction("forceStart", targets, torrent)}>
-                    {t("actions.forceStart")}
-                  </ContextMenuItem>
-                  <ContextMenuSeparator />
-                  <ContextMenuItem onSelect={() => onAction("recheck", targets, torrent)}>
-                    {t("actions.recheck")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onAction("reannounce", targets, torrent)}>
-                    {t("actions.reannounce")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onAction("toggleSeq", targets, torrent)}>
-                    {t("actions.toggleSeq")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onAction("toggleFirstLast", targets, torrent)}>
-                    {t("actions.toggleFirstLast")}
-                  </ContextMenuItem>
-                  <ContextMenuSeparator />
-                  <ContextMenuItem onSelect={() => onAction("limitDown", targets, torrent)}>
-                    {t("actions.limitDown")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onAction("limitUp", targets, torrent)}>
-                    {t("actions.limitUp")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onAction("category", targets, torrent)}>
-                    {t("actions.setCategory")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onAction("tags", targets, torrent)}>
-                    {t("actions.editTags")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onAction("location", targets, torrent)}>
-                    {t("actions.setLocation")}
-                  </ContextMenuItem>
-                  {singleTarget && (
-                    <>
-                      <ContextMenuItem onSelect={() => onAction("rename", targets, torrent)}>
-                        {t("actions.rename")}
-                      </ContextMenuItem>
-                      <ContextMenuItem onSelect={() => onAction("export", targets, torrent)}>
-                        {t("actions.exportTorrent")}
-                      </ContextMenuItem>
-                    </>
-                  )}
-                  <ContextMenuSeparator />
-                  <ContextMenuItem destructive onSelect={() => onAction("delete", targets, torrent)}>
-                    {t("actions.delete")}
-                  </ContextMenuItem>
-                </ContextMenuContent>
-              </ContextMenu>
-            );
-          })}
-        </tbody>
-      </table>
+              <ContextMenuContent>
+                <ContextMenuItem onSelect={() => onAction("start", targets, torrent)}>
+                  {t("actions.resume")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("stop", targets, torrent)}>
+                  {t("actions.pause")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("forceStart", targets, torrent)}>
+                  {t("actions.forceStart")}
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem onSelect={() => onAction("queueTop", targets, torrent)}>
+                  {t("actions.queueTop")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("queueUp", targets, torrent)}>
+                  {t("actions.queueUp")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("queueDown", targets, torrent)}>
+                  {t("actions.queueDown")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("queueBottom", targets, torrent)}>
+                  {t("actions.queueBottom")}
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem onSelect={() => onAction("recheck", targets, torrent)}>
+                  {t("actions.recheck")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("reannounce", targets, torrent)}>
+                  {t("actions.reannounce")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("toggleSeq", targets, torrent)}>
+                  {t("actions.toggleSeq")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("toggleFirstLast", targets, torrent)}>
+                  {t("actions.toggleFirstLast")}
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem onSelect={() => onAction("limitDown", targets, torrent)}>
+                  {t("actions.limitDown")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("limitUp", targets, torrent)}>
+                  {t("actions.limitUp")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("category", targets, torrent)}>
+                  {t("actions.setCategory")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("tags", targets, torrent)}>
+                  {t("actions.editTags")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => onAction("location", targets, torrent)}>
+                  {t("actions.setLocation")}
+                </ContextMenuItem>
+                {singleTarget && (
+                  <>
+                    <ContextMenuItem onSelect={() => onAction("rename", targets, torrent)}>
+                      {t("actions.rename")}
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={() => onAction("export", targets, torrent)}>
+                      {t("actions.exportTorrent")}
+                    </ContextMenuItem>
+                  </>
+                )}
+                <ContextMenuSeparator />
+                <ContextMenuItem destructive onSelect={() => onAction("delete", targets, torrent)}>
+                  {t("actions.delete")}
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
+          );
+        })}
+      </div>
     </div>
   );
 }

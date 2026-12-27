@@ -35,12 +35,32 @@ enum class LanguagePreference {
 }
 
 data class ConnectionProfile(
+    val id: String = "",
+    val name: String = "",
     val configured: Boolean = false,
     val url: String = "",
     val username: String = "",
     val passwordSaved: Boolean = false,
     val bypassProxy: Boolean = true,
     val allowInvalidCerts: Boolean = false,
+)
+
+data class SpeedPoint(
+    val dl: Long = 0L,
+    val up: Long = 0L,
+)
+
+data class UpdateCheckInfo(
+    val currentVersion: String,
+    val latestVersion: String,
+    val hasUpdate: Boolean,
+    val releaseUrl: String,
+    val error: String? = null,
+)
+
+data class PendingAndroidIntake(
+    val urls: String = "",
+    val files: List<Pair<String, ByteArray>> = emptyList(),
 )
 
 data class QbitCapabilities(

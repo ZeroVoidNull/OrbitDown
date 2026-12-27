@@ -64,6 +64,7 @@ object TorrentFilters {
         status: StatusKey,
         category: String,
         sort: TorrentSort,
+        tag: String = "",
     ): List<Torrent> {
         val q = query.trim().lowercase()
         val filtered = items.filter { t ->
@@ -78,7 +79,12 @@ object TorrentFilters {
                 "__none" -> t.category.isEmpty()
                 else -> t.category == category
             }
-            matchQuery && matchStatus && matchCategory
+            val matchTag = if (tag.isEmpty()) {
+                true
+            } else {
+                t.tags.split(",").map { it.trim() }.contains(tag)
+            }
+            matchQuery && matchStatus && matchCategory && matchTag
         }
         return when (sort) {
             TorrentSort.NAME -> filtered.sortedBy { it.name.lowercase() }
